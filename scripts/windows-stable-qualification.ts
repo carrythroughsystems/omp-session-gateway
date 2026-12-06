@@ -298,6 +298,12 @@ function parseProgress(value: unknown, expected?: string): Progress {
 export function windowsNeedsCleanup(progress: unknown): boolean {
   return progress === undefined ? false : parseProgress(progress).cleanupRequired;
 }
+/** Containment was proven and the vault removed: nothing of the epoch remains to retire. */
+export function windowsRetirementComplete(progress: unknown): boolean {
+  if (progress === undefined) return false;
+  const parsed = parseProgress(progress);
+  return !parsed.cleanupRequired && parsed.retirementPending === false;
+}
 export function windowsCampaignLabel(epoch: string): string {
   requireFact(UUID.test(epoch), "invalid Windows resource epoch");
   return `${QUAL_LABEL_PREFIX}${epoch}`;

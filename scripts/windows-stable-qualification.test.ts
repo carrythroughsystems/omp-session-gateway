@@ -361,6 +361,17 @@ function fixture(options: { development?: boolean; fail?: WindowsGuestAction; pr
     run: () => runWindows({ identity, progress: undefined, checkpoint, pixel, runtime }),
     clean: () => cleanupWindows({ identity, progress, checkpoint, pixel, runtime }) };
 }
+/** Containment committed but the first vault removal failed, so development retirement is still pending. */
+async function retirementPendingFixture() {
+  const f = fixture(); await f.run();
+  const removeAccess = f.runtime.removeAccess;
+  f.runtime.removeAccess = async () => { throw new Error("synthetic unlink failure"); };
+  await expect(f.clean()).rejects.toThrow();
+  f.runtime.removeAccess = removeAccess;
+  expect(f.progress).toMatchObject({ cleanupRequired: false, retirementPending: true });
+  f.events.length = 0;
+  return f;
+}
 
 test.each(["phase", "cleanup", "retirement"] as const)("509 council Windows %s reconstruction preserves the private cause", async stage => {
   const f = fixture(), cause = new Error("synthetic private Windows cause");
@@ -1050,7 +1061,7 @@ describe("Windows qualification ownership and failure paths", () => {
     expect(f.events).not.toContain("transport");
   });
   test.each(["tailnet", "inventory"] as const)("493 R1 %s retirement failure preserves committed cleanup and its retry does not restore Pixel", async kind => {
-    const f = fixture(); await f.run(); await f.clean();
+    const f = await retirementPendingFixture();
     const tailnet = f.runtime.deleteTailnet, inventory = f.runtime.provider.instances;
     if (kind === "tailnet") f.runtime.deleteTailnet = async () => { throw new Error("synthetic transient failure"); };
     else f.runtime.provider.instances = async () => { throw new Error("synthetic transient failure"); };
@@ -1071,20 +1082,31 @@ describe("Windows qualification ownership and failure paths", () => {
     expect(f.events).not.toContain("stage");
     expect(f.instances).toEqual([]); expect(f.firewalls).toEqual([]);
   });
-  test("R2 development retires a cleanup-complete epoch vault before replacing identity", async () => {
+  test("R2 development retires a pending epoch vault before replacing identity", async () => {
     expect(typeof windowsRuntime.retireWindowsDevelopmentEpoch).toBe("function");
-    const f = fixture(); await f.run(); await f.clean(); f.events.length = 0;
+    const f = await retirementPendingFixture();
     await windowsRuntime.retireWindowsDevelopmentEpoch({ identity, progress: f.progress, checkpoint: f.checkpoint, pixel: f.pixel, runtime: f.runtime });
     f.events.push("identityReplaced");
     expect(f.events.indexOf("vaultRemoved")).toBeGreaterThanOrEqual(0);
     expect(f.events.indexOf("vaultRemoved")).toBeLessThan(f.events.indexOf("identityReplaced"));
   });
   test("R2 failed vault retirement cannot authorize replacing identity", async () => {
-    const f = fixture(); await f.run(); await f.clean(); f.events.length = 0;
+    const f = await retirementPendingFixture();
     f.runtime.removeAccess = async () => { throw new Error("synthetic unlink failure"); };
     await expect(windowsRuntime.retireWindowsDevelopmentEpoch({ identity, progress: f.progress, checkpoint: f.checkpoint, pixel: f.pixel, runtime: f.runtime })
       .then(() => { f.events.push("identityReplaced"); })).rejects.toThrow();
     expect(f.events).not.toContain("identityReplaced");
+  });
+  test("development drops only a finished retirement recorded under another OMP baseline", async () => {
+    const earlier: WindowsIdentity = { ...identity, omp: { ...identity.omp, version: "0.0.1", sourceCommit: "0".repeat(40), sourceTree: "1".repeat(40) } };
+    expect(() => assertWindowsPins(earlier.omp)).toThrow("Windows OMP pins differ from the requested baseline");
+    const finished = fixture(); await finished.run(); await finished.clean(); finished.events.length = 0;
+    await windowsRuntime.retireWindowsDevelopmentEpoch({ identity: earlier, progress: finished.progress, checkpoint: finished.checkpoint, pixel: finished.pixel, runtime: finished.runtime });
+    expect(finished.events).toEqual([]);
+    const pending = await retirementPendingFixture();
+    await expect(windowsRuntime.retireWindowsDevelopmentEpoch({ identity: earlier, progress: pending.progress, checkpoint: pending.checkpoint, pixel: pending.pixel, runtime: pending.runtime }))
+      .rejects.toThrow("Windows OMP pins differ from the requested baseline");
+    expect(pending.events).toEqual([]);
   });
   test("R2 dirty epochs cannot use the development retirement path", async () => {
     const f = fixture(); await f.run(); f.events.length = 0;

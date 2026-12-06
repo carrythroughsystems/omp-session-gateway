@@ -4,7 +4,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as abortableSleep } from "node:timers/promises";
 import pins from "./windows-qualification-pins.json";
-import { assertWindowsAllocation, assertWindowsExecution, cleanupWindows, preflightWindows, runWindows, windowsCampaignLabel, windowsContainmentExecution, windowsFailure, windowsNeedsCleanup, windowsRemaining } from "./windows-stable-qualification.ts";
+import { assertWindowsAllocation, assertWindowsExecution, cleanupWindows, preflightWindows, runWindows, windowsCampaignLabel, windowsContainmentExecution, windowsFailure, windowsNeedsCleanup, windowsRemaining, windowsRetirementComplete } from "./windows-stable-qualification.ts";
 import type { WindowsAdmission, WindowsArtifact, WindowsContext, WindowsExecutionContext, WindowsFirewall, WindowsIdentity, WindowsInstance, WindowsLaneInput, WindowsPreflightInput, WindowsPrincipal, WindowsRuntime, WindowsTransportProbe } from "./windows-stable-qualification.ts";
 import { QualificationFailure } from "./qualification-failure.ts";
 import { parseCandidateTagArgs, parseQualificationPins, releaseArchivePath, verifyRelease, waitForPublishedSession, waitForRevocation } from "./stable-qualification.ts";
@@ -1307,9 +1307,11 @@ async function verifiedDevelopmentArtifact(tag: string, stable: boolean, ghToken
   return { tag, sourceCommit: release.sourceCommit, archivePath, archiveSha256: release.archiveSha256 };
 }
 
-/** Retire the old epoch even when only vault removal remains after durable containment. */
+/** Retire the old epoch even when only vault removal remains after durable containment. A finished
+ *  retirement has nothing left to do, so it never consults the epoch's identity or OMP baseline,
+ *  which a later checkout's pins no longer match. */
 export async function retireWindowsDevelopmentEpoch(input: WindowsLaneInput): Promise<void> {
-  if (input.progress === undefined) return;
+  if (input.progress === undefined || windowsRetirementComplete(input.progress)) return;
   if (windowsNeedsCleanup(input.progress)) throw windowsFailure("mutation_unconfirmed", "preflight", "unknown", {}, input.execution);
   await cleanupWindows(input);
 }
