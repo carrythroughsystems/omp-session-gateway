@@ -6,6 +6,26 @@ The format is based on Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+## [v0.14.0] — 2026-12-06
+
+This release uses stock OMP v19.4.6 as its engineering baseline. The 4 changelog entries below record the changes since v0.13.0. Historical receipts do not qualify these bytes.
+
+### Changed
+
+- Refresh the host baseline and embedded client to OMP 19.4.6. View and Control show GitLab results
+  and cross-worktree edit notices while retaining support for stock OMP 18.1.20 and newer.
+
+### Removed
+
+- Send Web Push alerts only when a session needs input, not when it goes idle.
+
+### Fixed
+
+- Check that rewinding revokes the old collaboration links on OMP 19.2.0 and newer, while keeping
+  the in-place rewind check for older hosts in the upstream canary.
+- Match Windows canary and qualification discovery to the OMP launcher or the direct child
+  that can publish the named pipe on OMP 19.4.2 and newer.
+
 ## [v0.13.0] — 2026-11-25
 
 This release uses stock OMP v19.1.1 as its engineering baseline. The 14 changelog entries below record the changes since v0.12.0. Historical receipts do not qualify these bytes.

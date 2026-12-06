@@ -16,14 +16,21 @@ update records no candidate, qualification, signed publication, or
 installed-byte smoke. Published v0.13.0 and its evidence below are unchanged.
 
 <!-- release-generate:current:start -->
+## v0.14.0 preparation — not yet qualified or published
+
+**Prepared:** 2026-12-06. This release uses stock OMP v19.4.6 as its engineering baseline. The 4 changelog entries below record the changes since v0.13.0. Historical receipts do not qualify these bytes.
+
+- Planned qualification: Debian 13 x86-64; macOS 27.0 (26A428) arm64 in a Virtualization.framework guest (VirtualMac2,1, ADR-033); a disposable Windows Server 2025 host (the Administrator lifecycle and a fresh standard-user install); Chrome on the physical Pixel 10 Pro, including its background-Push lane; and real iPhone, iPad, and Galaxy devices in TestingBot's cloud. Every lane must pass against these exact signed bytes before stable promotion; the plan is not evidence.
+
+Published v0.13.0 remains the predecessor and current stable. The planned candidate tag is `v0.14.0-prealpha.1`; no qualification or publication is claimed. The stable lock stays unchanged until approval.
+<!-- release-generate:current:end -->
+
 ## Mainline v0.13.0 — published stable
 
-<!-- release-generate:publication:start -->
 **Updated:** 2026-11-25. [v0.13.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.13.0) was published at **2026-11-25T20:20:39Z** and is GitHub Latest. [Signed release workflow](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/45693477924).
 
 **Stable source:** `a1a40fca1436773e64a08752d351ac0cdd5e6a8b`.<br>
 **Stable archive SHA-256:** `6707086f63d8e59372a10ca4f4ce3236d53bb9dfa53b188bd5b7927bb9ea8603`.
-<!-- release-generate:publication:end -->
 
 **Candidate:** [v0.13.0-prealpha.3](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.13.0-prealpha.3).<br>
 **Source:** `faadcbd8bd7f26287259b6960c8a5ca10545fc66`.<br>
@@ -900,7 +907,6 @@ Schema 3 campaign 2026-11-25T19:07:00.554Z–2026-11-25T20:09:29.297Z; orchestra
 
 **Runtime equivalence gate:** the approval driver must compare a clean stable-channel build with the qualified candidate before merging. The receipt does not prove that later build comparison. Only release-info.json, SBOM.spdx.json, STABLE_RELEASE.lock.json and schemas/stable-release.schema.json may differ.
 
-<!-- release-generate:smoke:start -->
 ### Published-byte Studio/Pixel verification
 
 Recorded 2026-11-25. Published-byte smoke passed against the stable source and digest above. Stock OMP 19.1.1, binary SHA-256 `196bfa90e4c3eb418f75b50f483b5cfd6d0da21fb5f8a73814d4677b6c2416c9`; app asset `/assets/app.d5e1df217652.js`.
@@ -940,8 +946,6 @@ Recorded 2026-11-25. Published-byte smoke passed against the stable source and d
 ```
 
 This smoke does not expand the candidate matrix or qualify bare-metal Mac, Windows, cloud browsers or background Push beyond their candidate lanes.
-<!-- release-generate:smoke:end -->
-<!-- release-generate:current:end -->
 
 ## Mainline v0.12.0 — published stable
 
