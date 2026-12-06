@@ -515,6 +515,7 @@ For subscriptions without remote fleet sources selected, the encrypted Web Push 
 - `pendingAskCount` is `0`–`1,000` (`MAX_PUSH_PENDING_COUNT`). Presentation fields are built at send time (`<= 256` code points with Private Use Area glyphs stripped) and never persisted: `body` is omitted at `private`, and `preview` falls back to `session` when `ask.preview` is absent.
 - Service-worker notification `data` (`parseNotificationData`) contains `{ version: 2, type: "attention", instanceId, requestId }`.
 - The fallback click route (`parseNotificationRoute`) is `GET /collab/:instanceId?request=:requestId` (**Control**). A valid route serves the `no-store` `/` shell and scrubs to `/` before networking; duplicate, extra, fragment-bearing, or malformed parameters are rejected (`400 bad_request`), and capabilities never enter push payloads, notification data, routes, worker messages, or history.
+- Upgrade compatibility: an older worker's exact `GET /collab/:instanceId?activity=stopped&generation=:generation` route (with optional `&source=:binding`) serves the `no-store` directory shell without a launch intent.
 - Pacing, tag replacement, badge updates, and click revalidation are specified in [Notification lifecycle](ATTENTION_SPEC.md#notification-lifecycle) and [Notification tap](ATTENTION_SPEC.md#notification-tap).
 
 ### Fleet notifications

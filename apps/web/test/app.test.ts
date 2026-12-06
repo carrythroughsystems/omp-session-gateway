@@ -1925,6 +1925,22 @@ describe("dashboard attention and notifications", () => {
     expect(harness.elements.statusBanner.dataset.kind).toBe("expired");
   });
 
+  test("a retired notification route scrubs to the directory and cannot launch a live session", async () => {
+    const current = session("retired-route-instance-0001", { busy: false });
+    const harness = await bootApp({
+      permission: "denied",
+      pathname: `/collab/${current.instanceId}`,
+      search: `?activity=stopped&generation=${current.generation}`,
+      suffix: "retired-notification-route",
+      initialSessions: [current],
+    });
+    expect(harness.replacedPaths).toEqual(["/"]);
+    expect(harness.fetchLocations.every(path => path === "/")).toBeTrue();
+    expect(harness.elements.statusBanner.dataset.kind).toBe("expired");
+    expect(harness.elements.statusBanner.textContent).toContain("That notification changed or expired. Choose a current session.");
+    expect(harness.launchRequests).toEqual([]);
+  });
+
   test("rejects changed, gone, and unavailable requests without launching", async () => {
     const previous = session("attention-session-0001", { inputRequired: true });
     for (const [name, current] of [

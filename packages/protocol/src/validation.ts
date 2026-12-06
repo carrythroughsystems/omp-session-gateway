@@ -612,12 +612,17 @@ export function parseNotificationData(value: unknown): NotificationLaunchIntent 
   }
 }
 
-/** Shared by the HTTP shell guard and the browser; query keys are exact and non-repeating. */
-export function parseNotificationRoute(url: URL): NotificationLaunchIntent | undefined {
+function notificationRouteInstanceId(url: URL): string | undefined {
   const match = /^\/collab\/([^/]{1,384})$/u.exec(url.pathname);
   if (match?.[1] === undefined || url.hash !== "") return undefined;
+  return requireInstanceId(decodeURIComponent(match[1]));
+}
+
+/** Shared by the HTTP shell guard and the browser; query keys are exact and non-repeating. */
+export function parseNotificationRoute(url: URL): NotificationLaunchIntent | undefined {
   try {
-    const instanceId = requireInstanceId(decodeURIComponent(match[1]));
+    const instanceId = notificationRouteInstanceId(url);
+    if (instanceId === undefined) return undefined;
     let requestId: string | undefined;
     let source: string | undefined;
     for (const [key, value] of url.searchParams) {
@@ -628,6 +633,29 @@ export function parseNotificationRoute(url: URL): NotificationLaunchIntent | und
     return requestId === undefined ? undefined : { kind: "attention", ...(source === undefined ? {} : { source }), instanceId, requestId };
   } catch {
     return undefined;
+  }
+}
+
+/** Only admits the directory shell for older workers; never yields a launch intent. */
+export function isRetiredStopRoute(url: URL): boolean {
+  try {
+    if (notificationRouteInstanceId(url) === undefined) return false;
+    let stopped = false;
+    let hasGeneration = false;
+    let hasSource = false;
+    for (const [key, value] of url.searchParams) {
+      if (key === "activity" && !stopped && value === "stopped") stopped = true;
+      else if (key === "generation" && !hasGeneration && /^[1-9][0-9]*$/u.test(value)) {
+        requireInteger(Number(value), 1);
+        hasGeneration = true;
+      } else if (key === "source" && !hasSource) {
+        requireBinding(value);
+        hasSource = true;
+      } else return false;
+    }
+    return stopped && hasGeneration;
+  } catch {
+    return false;
   }
 }
 

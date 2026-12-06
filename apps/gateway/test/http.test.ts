@@ -1436,6 +1436,37 @@ describe("HTTP boundary", () => {
     }
   });
 
+  test("retired notification routes serve only the no-store directory shell", async () => {
+    const handler = createTestHttpHandler({ config: config(), registry: populatedRegistry(), staticAssets: assets });
+    const path = "/collab/http-instance-000001";
+    const source = "X".repeat(22);
+    const valid = "activity=stopped&generation=1";
+    const headers = { "Accept-Encoding": "br", "If-None-Match": "*" };
+    for (const query of [valid, `generation=9007199254740991&source=${source}&activity=stopped`]) {
+      const response = await handler(request(`${path}?${query}`, { headers }), peer);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("Cache-Control")).toBe("no-store, max-age=0");
+      expect(response.headers.get("Content-Type")).toContain("text/html");
+      for (const header of ["Content-Encoding", "ETag", "Vary"]) expect(response.headers.has(header)).toBeFalse();
+      expect(await response.text()).toBe(shellMarkup);
+    }
+    for (const invalid of [
+      `/collab/invalid_id?${valid}`,
+      `${path}?${valid}&generation=2`,
+      `${path}?${valid}&source=${source}&source=${source}`,
+      `${path}?${valid}&extra=1`,
+      `${path}?activity=running&generation=1`,
+      `${path}?activity=stopped&generation=0`,
+      `${path}?activity=stopped&generation=9007199254740992`,
+      `${path}?activity=stopped`,
+      `${path}?${valid}&source=invalid`,
+    ]) {
+      const response = await handler(request(invalid), peer);
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ code: "bad_request" });
+    }
+  });
+
   test("never writes capability-bearing data to structured logs", async () => {
     const lines: string[] = [];
     const logger = new SafeLogger({ write: line => lines.push(line) });
