@@ -153,8 +153,10 @@ export function hasCanaryPrompt(entries: readonly unknown[], marker: string): bo
 }
 
 /** Only the complete status line proves a rewind; a selected prompt or old transcript does not. */
-export function hasRewindConfirmation(pane: string): boolean {
-  return /^\s*(?:[✓✔]\s+)?Rewound (?:to selected point|1 turn|(?:[2-9]|[1-9]\d+) turns)\s*$/mu.test(pane);
+export function hasRewindConfirmation(pane: string): "in-place" | "new-session" | undefined {
+  const match = /^\s*(?:[✓✔]\s+)?Rewound (?:to selected point|1 turn|(?:[2-9]|[1-9]\d+) turns)( in a new session)?\s*$/mu.exec(pane);
+  if (match === null) return undefined;
+  return match[1] === undefined ? "in-place" : "new-session";
 }
 
 function quote(value: string): string {
@@ -446,13 +448,10 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
       if (control.status !== "ok") throw new CanaryFailure("control capability query failed");
       return joinGuest("view");
     }
-    async function rotate(commandText: "/new" | "/fork"): Promise<CanaryGuestClient> {
-      const previous = entry!;
-      const previousGeneration = generation;
-      closeGuests();
-      submit(host, commandText);
+    async function waitForRotation(previous: OmpDiscoveryEntry, previousGeneration: number): Promise<void> {
       await waitFor(async () => {
-        const candidate = (await reader!.listEntries()).find(value => value.instanceId === previous.instanceId);
+        const candidate = (await reader!.listEntries()).find(value =>
+          value.instanceId === previous.instanceId && value.entryId !== previous.entryId);
         if (candidate === undefined) return false;
         const next = await reader!.snapshot(candidate);
         if (next.status !== "ok" || next.value.generation !== previousGeneration + 1) return false;
@@ -460,6 +459,20 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
         generation = next.value.generation;
         return true;
       }, 30_000, "generation rotation timed out");
+    }
+    async function linksRevoked(previous: OmpDiscoveryEntry, previousGeneration: number): Promise<boolean> {
+      for (const access of ["view", "control"] as const) {
+        const { status } = await reader!.link(previous, access, previousGeneration);
+        if (status !== "refused" && status !== "gone") return false;
+      }
+      return true;
+    }
+    async function rotate(commandText: "/new" | "/fork"): Promise<CanaryGuestClient> {
+      const previous = entry!;
+      const previousGeneration = generation;
+      closeGuests();
+      submit(host, commandText);
+      await waitForRotation(previous, previousGeneration);
       // Sampling cannot prove the revoke/publication ordering; require refusal once new is visible.
       for (const access of ["view", "control"] as const) {
         if ((await reader!.link(entry!, access, previousGeneration)).status !== "refused") throw new CanaryFailure("old generation was not refused");
@@ -493,15 +506,30 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
       stage = "branch-rewind";
       submit(host, "/branch");
       await waitFor(() => paneMatches(host, pane => /^\s*↶ Rewind · pick the point to continue from\s*$/mu.test(pane)), 10_000, "rewind selector timed out");
-      keys(host, "Up", "Enter");
-      // Guest snapshots replicate every entry, including sibling branches, not the active leaf.
-      // A fresh guest therefore cannot prove rewind by the absence of an old message.
-      await waitFor(() => paneMatches(host, hasRewindConfirmation), 10_000, "rewind confirmation timed out");
-      const rewound = await reader.snapshot(entry);
-      if (rewound.status !== "ok" || rewound.value.instanceId !== entry.instanceId
-        || rewound.value.generation !== generation) throw new CanaryFailure("rewind identity or generation changed");
       closeGuests();
+      keys(host, "Up", "Enter");
+      let confirmation: ReturnType<typeof hasRewindConfirmation>;
+      await waitFor(() => paneMatches(host, pane => {
+        confirmation = hasRewindConfirmation(pane);
+        return confirmation !== undefined;
+      }), 10_000, "rewind confirmation timed out");
+      const rotated = confirmation === "new-session";
+      if (rotated) {
+        const previous = entry;
+        const previousGeneration = generation;
+        await waitForRotation(previous, previousGeneration);
+        if (!await linksRevoked(previous, previousGeneration)) throw new CanaryFailure("pre-rewind generation was not revoked");
+      } else {
+        // In-place rewind leaves sibling branches in the guest snapshot.
+        const rewound = await reader.snapshot(entry);
+        if (rewound.status !== "ok" || rewound.value.instanceId !== entry.instanceId
+          || rewound.value.generation !== generation) throw new CanaryFailure("rewind identity or generation changed");
+      }
       viewGuest = await currentView();
+      if (rotated) {
+        const entries = viewGuest.getSnapshot().entries;
+        if (hasCanaryPrompt(entries, earlierMarker) || hasCanaryPrompt(entries, laterMarker)) throw new CanaryFailure("rewound prompts remain");
+      }
       // A new exact prompt proves Home/kill-to-end cleared the draft restored by the rewind.
       resumeMarker = `upstream-canary-resume-${crypto.randomUUID()}`;
       submit(host, resumeMarker);
@@ -527,10 +555,7 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
       generation = resumed.value.generation;
       return true;
     }, 90_000, "resumed publication timed out");
-    for (const access of ["view", "control"] as const) {
-      const oldLink = await reader.link(previousEntry, access, previousGeneration);
-      if (oldLink.status !== "refused" && oldLink.status !== "gone") throw new CanaryFailure("previous host capability was not revoked");
-    }
+    if (!await linksRevoked(previousEntry, previousGeneration)) throw new CanaryFailure("previous host capability was not revoked");
     const resumedGuest = await currentView();
     if (!hasCanaryPrompt(resumedGuest.getSnapshot().entries, resumeMarker)) throw new CanaryFailure("resumed session marker missing");
 

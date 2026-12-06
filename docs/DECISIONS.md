@@ -1011,6 +1011,14 @@ Windows stage; a release request runs the canary pinned to its exact version. No
 candidate, qualification or installed-byte smoke is claimed, and published v0.11.0
 stays bound to its recorded v18.18.0 qualification.
 
+**Canary compatibility update (2026-12-06):** Upstream
+[`c1ae78e924`](https://github.com/can1357/oh-my-pi/commit/c1ae78e924), shipped in OMP 19.2.0,
+makes `/branch` rewind into a new session file and adds `in a new session` to the status.
+The POSIX canary requires the same instance at the next generation on that status, with old
+View and Control queries refused or gone and the rewound prompts absent from a fresh View.
+The unsuffixed status still requires the same instance and generation. No registry contract
+or release qualification changes.
+
 ---
 
 **Engineering baseline update (2026-11-07):** Accept published mainline v18.18.0
@@ -1365,9 +1373,9 @@ stale launch rejection without a capability, and working current View/Control la
 requires a new instance at generation 1 with the same label. Evidence is additive under
 `ompPublication.evidence.lifecycle` (`newGeneration`, `fork`, `resumed`; booleans/counts only),
 and the current receipt schema stays 3. An interrupted step remains non-passed and reruns in full
-on resume. Mainline `/branch` rewinds within the same session file without changing instance or
-generation, so rewind is excluded from the Mac lane as not gateway-visible; the POSIX canary
-checks its in-memory terminal status instead. Specialized attention and lifecycle enter the
+on resume. At the time, `/branch` rewound in place without changing instance or generation, so
+rewind was left to the POSIX canary. The Mac lane still does not cover rewind; the POSIX canary
+covers both in-place rewinds and room rotations from OMP 19.2.0. Specialized attention and lifecycle enter the
 qualified matrix only from a passed campaign on an exact signed candidate. Development proofs
 are required before the campaign and remain tested evidence.
 

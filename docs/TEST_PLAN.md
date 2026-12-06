@@ -176,7 +176,7 @@ The daily [upstream OMP canary](../.github/workflows/upstream-canary.yml) instal
 Run it locally with `bun scripts/upstream-canary.ts --omp <binary>` (`--model <provider/id>` overrides the shared fixture model for diagnosis); it uses OMP's public relay, touches no phone, and proves neither model-provider completion nor relay endurance ([Daily upstream canary](LIFECYCLE_BRANCH_RESUME.md#daily-upstream-canary)).
 
 - Ordered stages: `prepare`, `publish`, `snapshot`, `stale-generation`, `view`, `control`, `new-generation`, `fork`, `branch-rewind`, `continue`, and `unregister` (`prepare` resolves the installed manifest version, checks Bun against `engines.bun`, verifies the stock binary, and retains the resolved version if pre-`publish` fails).
-- POSIX (`tmux` host, rotation and rewind): `/new` and `/fork` keep `instanceId`, increment `generation`, refuse stale **View**/**Control** queries once the new generation publishes, and issue fresh links (`fork` retains both synthetic prompts in a fresh **View** transcript); `branch-rewind` shows the anchored in-memory terminal status without printing capabilities and keeps `instanceId`/`generation` (replicated sibling entries cannot prove rewind).
+- POSIX (`tmux` host, rotation and rewind): `/new` and `/fork` keep `instanceId`, increment `generation`, refuse stale **View**/**Control** queries once the new generation publishes, and issue fresh links (`fork` retains both synthetic prompts in a fresh **View** transcript); `branch-rewind` checks the anchored status in memory. An in-place rewind keeps `instanceId` and `generation`; a new-session rewind from OMP 19.2.0 keeps the instance, increments the generation, revokes both old links, and drops both synthetic prompts from a fresh **View** transcript.
 - POSIX (`continue`): retires the old instance and links and publishes a new instance at generation 1 whose **View** transcript retains the pre-stop prompt.
 - Windows (hidden console, process-tree termination, no keystroke transport): skips `new-generation`, `fork`, and `branch-rewind`, records `platform` in summary JSON, and rejects any other skip set.
 - Unregister verdict: after `SIGTERM` (or Windows termination), requires PID exit plus either an absent discovery file or a gateway `gone` reply (never `unavailable`); stock 18.1.20 and 18.3.0 leave their publication on `SIGTERM`, which `discoveryFileRemoved` reports separately before OMP prunes its dead entry.
@@ -723,7 +723,8 @@ synthetic messages) to the existing `ssh -tt` stdin, then stops/revokes, relaunc
 `--continue`, and stops/revokes again. Each rotation keeps the instance, increments generation by
 one, requires stale launch POST `409 generation_mismatch` without a capability, and requires
 current View/Control `200 no-store`. Resume requires a new instance at generation 1 with the same
-label and working launches. Rewind is not gateway-visible and is covered only by the canary.
+label and working launches. Only the POSIX canary covers rewind, including the gateway-visible
+rotation introduced in OMP 19.2.0.
 Additive `ompPublication.evidence.lifecycle` holds `newGeneration`, `fork`, and `resumed`
 boolean/count records; schema 3 is unchanged. An interrupted step cannot pass and reruns in full.
 Prove this path before a campaign with
