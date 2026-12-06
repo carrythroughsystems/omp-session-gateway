@@ -70,8 +70,8 @@ worker.addEventListener("message", event => {
   try {
     const snapshot = parseFleetReconcileMessage(message);
     event.waitUntil(serialize(async () => {
-      const displayed = await worker.registration.getNotifications();
-      const reduction = reduceFleetReconcile(await store.read(), snapshot, describeNotifications(displayed), Date.now());
+      const { displayed } = pruneAndDescribeNotifications(await worker.registration.getNotifications());
+      const reduction = reduceFleetReconcile(await store.read(), snapshot, displayed, Date.now());
       await store.write(reduction.state);
       await executeEffects(reduction.effects);
     }));
@@ -102,18 +102,34 @@ const CLOSE_SETTLE_MS = 2_000;
 const shownAtByTag = new Map<string, number>();
 
 function matchesRequest(notification: Notification, requestId: string): boolean {
-  const intent = parseNotificationData(notification.data);
-  return intent?.kind === "attention" && intent.requestId === requestId;
+  return parseNotificationData(notification.data)?.requestId === requestId;
 }
 
-function describeNotifications(notifications: readonly Notification[]): FleetDisplayedNotification[] {
-  return notifications.flatMap(notification => {
-    const intent = parseNotificationData(notification.data);
-    return intent === undefined ? [] : [{ tag: notification.tag, intent }];
-  });
+function isPreUpgradeStopNotice(data: unknown): boolean {
+  return data !== null && typeof data === "object" && "type" in data && data.type === "activity_stop" &&
+    "version" in data && (data.version === 2 || data.version === 3);
 }
 
-async function executeEffects(effects: readonly FleetEffect[], message?: AttentionPushMessage | FleetPushMessage): Promise<void> {
+/** Closes stop notices left by the pre-upgrade worker and reports whether it closed any. */
+function pruneAndDescribeNotifications(notifications: readonly Notification[]): { displayed: FleetDisplayedNotification[]; pruned: boolean } {
+  const displayed: FleetDisplayedNotification[] = [];
+  let pruned = false;
+  for (const notification of notifications) {
+    const data: unknown = notification.data;
+    if (isPreUpgradeStopNotice(data)) {
+      notification.close();
+      pruned = true;
+      continue;
+    }
+    const intent = parseNotificationData(data);
+    if (intent !== undefined) displayed.push({ tag: notification.tag, intent });
+  }
+  return { displayed, pruned };
+}
+
+async function executeEffects(
+  effects: readonly FleetEffect[], message?: AttentionPushMessage | FleetPushMessage, replacesClosedNotice = false,
+): Promise<void> {
   for (const effect of effects) {
     if (effect.kind === "badge") {
       await updateAppBadge(effect.count, effect.complete);
@@ -146,14 +162,15 @@ async function executeEffects(effects: readonly FleetEffect[], message?: Attenti
       icon: "/icon-192.png",
       // Android draws the badge as a silhouette in the status bar: it has to be transparent.
       badge: "/badge-96.png",
-      renotify: effect.renotify,
+      // The platform can still hold a just-closed notice on this tag; alert rather than replace it silently.
+      renotify: effect.renotify || replacesClosedNotice,
       ...(message.body === undefined ? {} : { body: message.body }),
       data: {
         version: message.version,
         type: message.type,
         ...(message.version === FLEET_PUSH_VERSION && message.source !== undefined ? { source: message.source } : {}),
         instanceId: message.instanceId,
-        ...(message.type === "attention" ? { requestId: message.requestId } : { generation: message.generation }),
+        requestId: message.requestId,
       },
     } satisfies NotificationOptions & { readonly renotify: boolean };
     await worker.registration.showNotification(message.title, options);
@@ -173,14 +190,14 @@ worker.addEventListener("push", event => {
   } catch { return; }
   event.waitUntil(serialize(async () => {
     const tag = fleetNotificationTag(message.version === FLEET_PUSH_VERSION ? message.source : undefined, message.instanceId);
-    const displayed = describeNotifications(await worker.registration.getNotifications({ tag }));
+    const { displayed, pruned } = pruneAndDescribeNotifications(await worker.registration.getNotifications({ tag }));
     const state = await store.read();
     const reduction = message.version === FLEET_PUSH_VERSION
       ? reduceFleetPush(state, message, displayed, Date.now())
       : reduceLegacyPush(state, message, displayed, Date.now());
     // Persist tombstones before closing: a killed worker cannot resurrect an overtaken attention.
     await store.write(reduction.state);
-    await executeEffects(reduction.effects, message);
+    await executeEffects(reduction.effects, message, pruned);
   }));
 });
 
@@ -206,16 +223,15 @@ function isNotificationRouteAccepted(value: unknown): boolean {
  * navigates a window: Chromium reports a window client's creation URL, not the route the page later
  * reached through the history API (ADR-018 amendment). On a Pixel 10 Pro (Android 17, Chrome 154)
  * a live `/client/` collaboration in the installed WebAPK reported `/`, and navigating it reloaded
- * the document, which dropped the live client and any unsent composer text and relaunched View.
+ * the document and dropped the live client and any unsent composer text.
  */
-async function routeInPage(client: WindowClient, data: unknown): Promise<boolean> {
+async function routeInPage(client: WindowClient, data: unknown, version: 2 | 3): Promise<boolean> {
   const channel = new MessageChannel();
   const { promise, resolve } = Promise.withResolvers<boolean>();
   const timeout = setTimeout(() => resolve(false), NOTIFICATION_ROUTE_ACCEPT_MS);
   channel.port1.onmessage = event => resolve(isNotificationRouteAccepted(event.data));
   try {
-    const intent = parseNotificationData(data);
-    client.postMessage({ type: "omp-notification-route", version: intent?.source === undefined ? PUSH_API_VERSION : FLEET_PUSH_VERSION, data }, [channel.port2]);
+    client.postMessage({ type: "omp-notification-route", version, data }, [channel.port2]);
   } catch {
     resolve(false);
   }
@@ -242,7 +258,8 @@ worker.addEventListener("notificationclick", event => {
           () => true,
           () => false,
         );
-        if (intent === undefined ? focused : await routeInPage(client, data)) return;
+        if (intent === undefined ? focused :
+          await routeInPage(client, data, intent.source === undefined ? PUSH_API_VERSION : FLEET_PUSH_VERSION)) return;
       }
       await worker.clients.openWindow(intent === undefined ? "/" : notificationRoutePath(intent));
     })(),

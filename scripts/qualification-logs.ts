@@ -49,8 +49,7 @@ export function pushDeliveryTelemetry(events: readonly QualificationLogEvent[]):
       if (group === undefined || event.subscription_replay !== false || typeof event.subscriptions !== "number" ||
         !Number.isSafeInteger(event.subscriptions) || event.subscriptions < 1 || event.subscriptions > 8 ||
         group.expected !== 0 && group.expected !== event.subscriptions ||
-        event.attention !== queues[0]?.attention || event.clear !== queues[0]?.clear ||
-        event.activity_stop !== queues[0]?.activity_stop) { attributable = false; break; }
+        event.attention !== queues[0]?.attention || event.clear !== queues[0]?.clear) { attributable = false; break; }
       group.expected = event.subscriptions;
       subscriptionCount = Math.max(subscriptionCount, event.subscriptions);
       group.started++;
@@ -65,7 +64,7 @@ export function pushDeliveryTelemetry(events: readonly QualificationLogEvent[]):
   for (const group of groups.values()) {
     if (group.expected < 1 || group.started !== group.expected || group.completed !== group.started) attributable = false;
   }
-  attributable &&= queues.every(queue => queue.attention === queues[0]?.attention && queue.clear === queues[0]?.clear && queue.activity_stop === queues[0]?.activity_stop);
+  attributable &&= queues.every(queue => queue.attention === queues[0]?.attention && queue.clear === queues[0]?.clear);
   const acknowledged = attributable && failures.length === 0 && acks.length === sends.length;
   const sufficient = acknowledged && queues[0]?.attention === true;
   const status = typeof failures[0]?.status === "number" ? failures[0].status : 0;

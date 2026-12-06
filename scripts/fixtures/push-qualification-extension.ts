@@ -7,21 +7,19 @@ interface Context {
   readonly sessionManager: { getSessionId(): string };
   readonly ui: { select(title: string, choices: string[], options: { signal: AbortSignal }): Promise<string | undefined> };
   isIdle(): boolean;
-  abort(): void;
   shutdown(): void;
   newSession(): Promise<{ cancelled: boolean }>;
 }
 interface ExtensionApi {
   registerCommand(name: string, command: { description: string; handler(args: string, context: Context): Promise<void> }): void;
-  on(name: "before_agent_start", handler: (event: unknown, context: Context) => Promise<void>): void;
-  sendUserMessage(message: string): void;
+  on(name: "before_agent_start", handler: () => Promise<void>): void;
   setSessionName(name: string): Promise<void>;
 }
 
 export const PUSH_FIXTURE_ASK_TITLE = "Qualification input canary";
 export const PUSH_FIXTURE_ASK_BODY = "Qualification answer canary";
 export const PUSH_FIXTURE_SESSION_NAME = "Push qualification session";
-export const PUSH_FIXTURE_COMMANDS = ["ask", "answer", "busy", "release", "replace", "stop"] as const;
+export const PUSH_FIXTURE_COMMANDS = ["ask", "answer", "replace", "stop"] as const;
 export type PushFixtureCommand = (typeof PUSH_FIXTURE_COMMANDS)[number];
 export interface FixtureCommand { readonly sequence: number; readonly operation: PushFixtureCommand; readonly expectedSessionId?: string }
 
@@ -43,8 +41,6 @@ export default function pushQualificationExtension(api: ExtensionApi): void {
   const root = process.env.OMP_PUSH_FIXTURE_ROOT;
   const epoch = process.env.OMP_PUSH_FIXTURE_EPOCH;
   if (root === undefined || epoch === undefined || !/^[0-9a-f-]{36}$/u.test(epoch)) throw new Error("qualification fixture requires an owned control directory");
-  let release: (() => void) | undefined;
-  let hold: Promise<void> | undefined;
   let ask: AbortController | undefined;
   let sequence = 0;
   let previousCommand: string | undefined;
@@ -55,13 +51,8 @@ export default function pushQualificationExtension(api: ExtensionApi): void {
     await writeFile(`${path}.tmp`, JSON.stringify({ epoch, sequence, phase, sessionId: sessionId?.() }), { mode: 0o600 });
     await rename(`${path}.tmp`, path);
   };
-  api.on("before_agent_start", async (_event, context) => {
-    if (hold === undefined) throw new Error("qualification fixture refuses unarmed provider work");
-    await hold;
-    // Abort during documented prompt preparation: the synthetic key never reaches a provider.
-    context.abort();
-    hold = undefined;
-    release = undefined;
+  api.on("before_agent_start", async () => {
+    throw new Error("qualification fixture refuses provider work");
   });
   api.registerCommand("push-qualification", {
     description: "Run the explicitly armed disposable Push qualification fixture",
@@ -113,22 +104,13 @@ export default function pushQualificationExtension(api: ExtensionApi): void {
               ask?.abort();
               ask = undefined;
               break;
-            case "busy":
-              if (ask !== undefined || !context.isIdle() || hold !== undefined) throw new Error("fixture is not idle");
-              { const gate = Promise.withResolvers<void>(); hold = gate.promise; release = gate.resolve; }
-              api.sendUserMessage("Qualification benign activity canary");
-              break;
-            case "release":
-              release?.();
-              break;
             case "replace":
-              if (ask !== undefined || !context.isIdle() || hold !== undefined) throw new Error("fixture is not idle");
+              if (ask !== undefined || !context.isIdle()) throw new Error("fixture is not idle");
               if ((await context.newSession()).cancelled) throw new Error("fixture replacement cancelled");
               await api.setSessionName(PUSH_FIXTURE_SESSION_NAME);
               break;
             case "stop":
               ask?.abort();
-              release?.();
               running = false;
               await acknowledge("settled");
               context.shutdown();
@@ -141,7 +123,6 @@ export default function pushQualificationExtension(api: ExtensionApi): void {
         }
       }
       ask?.abort();
-      release?.();
       context.shutdown();
     },
   });

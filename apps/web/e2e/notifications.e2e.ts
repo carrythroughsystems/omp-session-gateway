@@ -54,64 +54,62 @@ async function observedSnapshotRevision(page: Page): Promise<number | undefined>
   return page.evaluate(() => Reflect.get(globalThis, "__notificationSnapshotRevision") as number | undefined);
 }
 
-test("activity-stop routes launch View even with a current ask or without Control, without persistent capability sinks", { tag: "@core" }, async ({ page }) => {
+test("attention routes scrub before fetching and launch without persistent capability sinks", { tag: "@core" }, async ({ page }) => {
   await installSilentWebSocket(page);
   const roomKey = new Uint8Array(32).fill(109);
   const capabilityCanary = Buffer.from(roomKey).toString("base64url");
-  for (const canControl of [true, false]) {
-    const current = session("stop-route-instance-0001", { generation: 4, canControl, inputRequired: true, busy: false });
-    const fixture = await startDashboardFixture([current], { roomKey });
-    try {
-      await page.addInitScript(() => {
-        const nativeFetch = window.fetch;
-        const locations: string[] = [];
-        Object.defineProperty(globalThis, "__notificationFetchLocations", { value: locations, configurable: true });
-        window.fetch = new Proxy(nativeFetch, {
-          apply(target, thisArgument, args): Promise<Response> {
-            locations.push(location.pathname + location.search);
-            return Reflect.apply(target, thisArgument, args);
-          },
-        });
+  const current = session("attention-route-instance-0001", { generation: 4, inputRequired: true });
+  const requestId = current.ask!.requestId;
+  const fixture = await startDashboardFixture([current], { roomKey });
+  try {
+    await page.addInitScript(() => {
+      const nativeFetch = window.fetch;
+      const locations: string[] = [];
+      Object.defineProperty(globalThis, "__notificationFetchLocations", { value: locations, configurable: true });
+      window.fetch = new Proxy(nativeFetch, {
+        apply(target, thisArgument, args): Promise<Response> {
+          locations.push(location.pathname + location.search);
+          return Reflect.apply(target, thisArgument, args);
+        },
       });
-      await page.goto(fixture.origin + "/collab/stop-route-instance-0001?activity=stopped&generation=4");
-      await expect(page.getByRole("application", { name: "OMP collaboration session" })).toBeVisible();
-      await expect(page).toHaveURL(fixture.origin + "/client/");
-      await expect(page.getByRole("textbox", { name: "Read-only session — watching only", exact: true })).toBeDisabled();
-      expect(fixture.launchRequests).toEqual([{ instanceId: current.instanceId, generation: 4, mode: "view" }]);
-      const residue = await page.evaluate(async canary => {
-        const cacheUrls: string[] = [];
-        const cacheContents: string[] = [];
-        for (const name of await caches.keys()) {
-          const cache = await caches.open(name);
-          for (const request of await cache.keys()) {
-            cacheUrls.push(request.url);
-            cacheContents.push(await (await cache.match(request))!.text());
-          }
+    });
+    await page.goto(`${fixture.origin}/collab/${current.instanceId}?request=${requestId}`);
+    await expect(page.getByRole("application", { name: "OMP collaboration session" })).toBeVisible();
+    await expect(page).toHaveURL(fixture.origin + "/client/");
+    expect(fixture.launchRequests).toEqual([{ instanceId: current.instanceId, generation: 4, mode: "control", requestId }]);
+    const residue = await page.evaluate(async ({ canary, instanceId, requestId }) => {
+      const cacheUrls: string[] = [];
+      const cacheContents: string[] = [];
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name);
+        for (const request of await cache.keys()) {
+          cacheUrls.push(request.url);
+          cacheContents.push(await (await cache.match(request))!.text());
         }
-        const databaseNames = typeof indexedDB.databases === "function"
-          ? (await indexedDB.databases()).map(database => database.name ?? "") : [];
-        const sinks = [
-          document.documentElement.outerHTML, location.href, JSON.stringify(history.state), document.cookie,
-          JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage }),
-          JSON.stringify(databaseNames), ...cacheUrls, ...cacheContents,
-        ];
-        const locations = (globalThis as typeof globalThis & { __notificationFetchLocations: string[] }).__notificationFetchLocations;
-        return {
-          leaked: sinks.some(sink => sink.includes(canary)),
-          cacheUrls,
-          routesScrubbed: locations.every(path => !path.includes("/collab/") && !path.includes("generation=")),
-          routePersisted: [location.href, JSON.stringify(history.state), JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })]
-            .some(sink => sink.includes("stop-route-instance-0001") || sink.includes("request-stop-route-instance-0001")),
-        };
-      }, capabilityCanary);
-      expect(residue.leaked).toBe(false);
-      expect(residue.routesScrubbed).toBe(true);
-      expect(residue.routePersisted).toBe(false);
-      expect(residue.cacheUrls.every(url => !url.includes("/api/") && !url.includes("/client/") && !url.includes("/collab/"))).toBe(true);
-      await page.goto("about:blank");
-    } finally {
-      await fixture.stop();
-    }
+      }
+      const databaseNames = typeof indexedDB.databases === "function"
+        ? (await indexedDB.databases()).map(database => database.name ?? "") : [];
+      const sinks = [
+        document.documentElement.outerHTML, location.href, JSON.stringify(history.state), document.cookie,
+        JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage }),
+        JSON.stringify(databaseNames), ...cacheUrls, ...cacheContents,
+      ];
+      const locations = (globalThis as typeof globalThis & { __notificationFetchLocations: string[] }).__notificationFetchLocations;
+      return {
+        leaked: sinks.some(sink => sink.includes(canary)),
+        cacheUrls,
+        routesScrubbed: locations.every(path => !path.includes("/collab/") && !path.includes("?request=")),
+        routePersisted: [location.href, JSON.stringify(history.state), JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })]
+          .some(sink => sink.includes(instanceId) || sink.includes(requestId)),
+      };
+    }, { canary: capabilityCanary, instanceId: current.instanceId, requestId });
+    expect(residue.leaked).toBe(false);
+    expect(residue.routesScrubbed).toBe(true);
+    expect(residue.routePersisted).toBe(false);
+    expect(residue.cacheUrls.every(url => !url.includes("/api/") && !url.includes("/client/") && !url.includes("/collab/"))).toBe(true);
+    await page.goto("about:blank");
+  } finally {
+    await fixture.stop();
   }
 });
 
@@ -140,15 +138,20 @@ test("attention routes still acquire Control only for the exact current request"
   }
 });
 
-test("changed, gone, and unavailable stop routes remain in the directory without acquiring capabilities", { tag: "@core" }, async ({ page }) => {
+test("changed, gone, and unavailable request routes remain in the directory without acquiring capabilities", { tag: "@core" }, async ({ page }) => {
   await observeDirectorySnapshots(page);
-  const current = session("stop-expired-instance-01", { generation: 2 });
+  const current = session("request-expired-instance-01", { inputRequired: true });
+  const requestId = current.ask!.requestId;
   const fixture = await startDashboardFixture([current]);
   let revision = 1;
   try {
-    for (const sessions of [[current], [], [{ ...current, generation: 1, canView: false, canControl: false }]]) {
+    for (const sessions of [
+      [{ ...current, generation: 2, ask: { ...current.ask!, requestId: "replacement-request-0001" } }],
+      [],
+      [{ ...current, canControl: false }],
+    ]) {
       fixture.setSnapshot(sessions, ++revision);
-      await page.goto(fixture.origin + "/collab/stop-expired-instance-01?activity=stopped&generation=1");
+      await page.goto(`${fixture.origin}/collab/${current.instanceId}?request=${requestId}`);
       await expect.poll(() => observedSnapshotRevision(page)).toBe(revision);
       await expect(page.locator('#status-banner[data-kind="expired"]')).toBeVisible();
       await expect(page).toHaveURL(fixture.origin + "/");
@@ -218,18 +221,12 @@ test("a tapped notification switches a live collaboration in place and never rel
       { instanceId: asking.instanceId, generation: 1, mode: "control", requestId },
     ]);
 
-    // Taps for the collaboration already open keep it: its own ask, and an activity stop, which
-    // must not downgrade Control to View.
-    for (const data of [
-      { version: 2, type: "attention", instanceId: asking.instanceId, requestId },
-      { version: 2, type: "activity_stop", instanceId: asking.instanceId, generation: 1 },
-    ]) {
-      const reads = sessionListReads();
-      await tapNotification(context, data);
-      await expect.poll(sessionListReads).toBe(reads + 1);
-      await expect(page.locator(".triage-bar")).toBeHidden();
-      expect(fixture.launchRequests).toHaveLength(2);
-    }
+    // An exact tap for the open Control session keeps it.
+    const reads = sessionListReads();
+    await tapNotification(context, { version: 2, type: "attention", instanceId: asking.instanceId, requestId });
+    await expect.poll(sessionListReads).toBe(reads + 1);
+    await expect(page.locator(".triage-bar")).toBeHidden();
+    expect(fixture.launchRequests).toHaveLength(2);
 
     // A stale tap leaves the live collaboration open and says so where the user is looking.
     await tapNotification(context, { version: 2, type: "attention", instanceId: viewing.instanceId, requestId: "tap-stale-request-000001" });

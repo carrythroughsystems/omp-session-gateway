@@ -319,18 +319,13 @@ describe("fleet source feed projection and lifecycle", () => {
     await stream.cancel();
   });
 
-  test("sends live stop edges only, revalidates queued stops, and reconnects from a fresh snapshot", async () => {
+  test("busy changes project only session identity, and reconnect starts with a fresh snapshot", async () => {
     const f = await fixture(); await f.create();
     f.registry.reconcile({ observed: [session({ inputRequired: false, busy: true })], retained: new Set() });
     const stream = reader(await f.feed()); await event(stream);
     f.registry.reconcile({ observed: [session({ inputRequired: false, busy: false })], retained: new Set() });
-    expect((await event(stream)).type).toBe("upsert");
-    expect(await event(stream)).toEqual({ version: 1, type: "stop", instanceId: "fleet-source-instance-000001", generation: 3 });
-    f.registry.reconcile({ observed: [session({ inputRequired: false, busy: true })], retained: new Set() });
-    await event(stream);
-    f.registry.reconcile({ observed: [session({ inputRequired: false, busy: false })], retained: new Set() });
+    expect(await event(stream)).toEqual({ version: 1, type: "upsert", session: { instanceId: "fleet-source-instance-000001", generation: 3 } });
     f.registry.reconcile({ observed: [session({ busy: false })], retained: new Set() });
-    expect((await event(stream)).type).toBe("upsert");
     const current = await event(stream);
     expect(current.type === "upsert" && current.session.requestId).toBeTruthy();
     const replacement = reader(await f.feed());

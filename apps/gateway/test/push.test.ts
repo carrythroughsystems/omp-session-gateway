@@ -264,169 +264,24 @@ describe("Web Push service", () => {
     expect(host).not.toMatch(/(^|\.)(invalid|test|example|localhost)$/u);
   });
 
-  test("delivers each real stop once at device detail without retaining activity or replaying it", async () => {
+  test("a busy-to-idle transition updates the directory without sending a push", async () => {
     const root = await createRoot();
-    const gatewayConfig = config(root);
-    const statePath = join(gatewayConfig.paths.stateDir, "push-state.json");
     const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 });
     const transport = new RecordingTransport();
-    const service = await PushService.open({ config: gatewayConfig, registry, transport, endpointSpacingMs: 0 });
-    const subscriptions = (["private", "session", "preview"] as const).map((detailLevel, index) => ({
-      version: PUSH_API_VERSION,
-      detailLevel,
-      subscription: { ...subscription, endpoint: `${endpoint}-${index}` },
-    }));
-    for (const request of subscriptions) await service.subscribe("dev-localhost", request);
-    const stateBeforeActivity = await readFile(statePath, "utf8");
-
-    const session = observedSession(false);
-    registry.reconcile({ observed: [{ ...session, busy: false }], retained: new Set() });
-    await service.flush();
-    expect(transport.calls).toHaveLength(0);
-    for (const canControl of [true, false]) {
-      registry.reconcile({ observed: [{ ...session, canControl, busy: true }], retained: new Set() });
-      registry.reconcile({ observed: [{ ...session, canControl, busy: false }], retained: new Set() });
-      await service.flush();
-      registry.reconcile({ observed: [{ ...session, canControl, busy: false }], retained: new Set() });
-      registry.reconcile({ observed: [{ ...session, canControl, busy: false, model: "provider/updated" }], retained: new Set() });
-      await service.flush();
-    }
-
-    expect(transport.calls).toHaveLength(6);
-    for (const request of subscriptions) {
-      const messages = transport.calls
-        .filter(call => call.subscription.endpoint === request.subscription.endpoint)
-        .map(call => parseAttentionPushMessage(JSON.parse(call.payload)));
-      expect(messages).toEqual(Array.from({ length: 2 }, () => ({
-        version: PUSH_API_VERSION,
-        type: "activity_stop",
-        instanceId: session.instanceId,
-        generation: session.generation,
-        pendingAskCount: 0,
-        title: "OMP session activity stopped",
-        ...(request.detailLevel === "private" ? {} : { body: "PROMPT_CONTENT_CANARY · OPTION_CONTENT_CANARY" }),
-      })));
-    }
-    expect(transport.calls.every(call => call.options.ttlSeconds === 300)).toBe(true);
-    expect(await readFile(statePath, "utf8")).toBe(stateBeforeActivity);
-    await service.stop();
-
-    registry.reconcile({ observed: [{ ...session, busy: true }], retained: new Set() });
-    registry.reconcile({ observed: [{ ...session, busy: false }], retained: new Set() });
-    await service.flush();
-    expect(transport.calls).toHaveLength(6);
-    const restarted = await PushService.open({ config: gatewayConfig, registry, transport, endpointSpacingMs: 0 });
-    for (const request of subscriptions) await restarted.subscribe("dev-localhost", request);
-    await restarted.subscribe("dev-localhost", {
-      version: PUSH_API_VERSION,
-      detailLevel: "private",
-      subscription: { ...subscription, endpoint: `${endpoint}-0`, keys: renewedKeys },
-    });
-    registry.reconcile({ observed: [{ ...session, busy: false }], retained: new Set() });
-    await restarted.flush();
-    expect(transport.calls).toHaveLength(6);
-    await restarted.stop();
-  });
-
-  test.each([
-    "unknown", "retained gap", "older generation", "new generation",
-    "immutable replacement", "removal", "expiry", "registry reset",
-  ])("does not synthesize or dispatch a queued stop across %s", async boundary => {
-    const root = await createRoot();
-    let now = 0;
-    const registry = new SessionRegistry({
-      ttlSeconds: 35,
-      maxSessions: 10,
-      clock: { monotonicNowMs: () => now, wallNowIso: () => new Date(now).toISOString() },
-    });
-    const transport = new RecordingTransport();
     const service = await PushService.open({ config: config(root), registry, transport, endpointSpacingMs: 0 });
-    await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "private", subscription });
-    let session = observedSession(false, 2);
-    const sample = (busy: boolean): void => {
-      registry.reconcile({ observed: [{ ...session, busy }], retained: new Set() });
-    };
-    const crossBoundary = (): void => {
-      switch (boundary) {
-        case "unknown":
-          registry.reconcile({ observed: [session], retained: new Set() });
-          break;
-        case "retained gap":
-          registry.reconcile({ observed: [], retained: new Set([session.instanceId]) });
-          break;
-        case "older generation":
-          registry.reconcile({ observed: [{ ...session, generation: 1, busy: false }], retained: new Set() });
-          break;
-        case "new generation":
-          session = { ...session, generation: session.generation + 1 };
-          break;
-        case "immutable replacement":
-          session = { ...session, pid: session.pid + 1 };
-          break;
-        case "removal":
-          registry.reconcile({ observed: [], retained: new Set() });
-          break;
-        case "expiry":
-          now += 35_000;
-          registry.sweepExpired();
-          break;
-        case "registry reset":
-          registry.clear();
-          break;
+    try {
+      await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "private", subscription });
+      const session = observedSession(false);
+      for (const busy of [true, false]) {
+        registry.reconcile({ observed: [{ ...session, busy }], retained: new Set() });
+        expect(registry.snapshot().sessions[0]).toMatchObject({ busy });
       }
-      sample(false);
-    };
-
-    sample(true);
-    crossBoundary();
-    await service.flush();
-    expect(transport.calls).toHaveLength(0);
-
-    transport.blockWhen = () => true;
-    const blocked = transport.nextBlockedSend();
-    sample(true);
-    sample(false);
-    const release = await blocked;
-    sample(true);
-    sample(false);
-    crossBoundary();
-    transport.blockWhen = undefined;
-    release();
-    await service.flush();
-    expect(transport.calls.map(call => parseAttentionPushMessage(JSON.parse(call.payload)).type)).toEqual([
-      "activity_stop",
-    ]);
-    await service.stop();
+      await service.flush();
+      expect(transport.calls).toEqual([]);
+    } finally { await service.stop(); }
   });
 
-  test("drops superseded queued stops when activity resumes and rearms", async () => {
-    const root = await createRoot();
-    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 });
-    const transport = new RecordingTransport();
-    const service = await PushService.open({ config: config(root), registry, transport, endpointSpacingMs: 0 });
-    await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "private", subscription });
-    const sample = (busy: boolean): void => {
-      registry.reconcile({ observed: [{ ...observedSession(false), busy }], retained: new Set() });
-    };
-    transport.blockWhen = () => true;
-    const blocked = transport.nextBlockedSend();
-    sample(true);
-    sample(false);
-    const release = await blocked;
-    sample(true);
-    sample(false);
-    sample(true);
-    sample(false);
-    transport.blockWhen = undefined;
-    release();
-    await service.flush();
-    expect(transport.calls.map(call => parseAttentionPushMessage(JSON.parse(call.payload)).type)).toEqual([
-      "activity_stop", "activity_stop",
-    ]);
-    await service.stop();
-  });
-
-  test("prioritizes asks at the stop edge and when an ask overtakes queued stop delivery", async () => {
+  test("preserves attention and clear order across activity changes and a queued replacement request", async () => {
     const root = await createRoot();
     let requests = 0;
     const registry = new SessionRegistry({
@@ -462,94 +317,10 @@ describe("Web Push service", () => {
     expect(messages.map(message => message.type)).toEqual([
       "attention", "clear", "attention",
     ]);
-    expect(messages.map(message => message.type === "activity_stop" ? undefined : message.requestId)).toEqual([
+    expect(messages.map(message => message.requestId)).toEqual([
       "push-request-2-identity", "push-request-2-identity", "push-request-3-identity",
     ]);
     expect(messages.map(message => message.pendingAskCount)).toEqual([1, 0, 1]);
-    await service.stop();
-  });
-
-  test("does not backfill an earlier stop when a device first opts in", async () => {
-    const root = await createRoot();
-    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 });
-    const transport = new RecordingTransport();
-    const service = await PushService.open({ config: config(root), registry, transport, endpointSpacingMs: 0 });
-    registry.reconcile({ observed: [{ ...observedSession(false), busy: true }], retained: new Set() });
-    registry.reconcile({ observed: [{ ...observedSession(false), busy: false }], retained: new Set() });
-    await service.flush();
-    await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "private", subscription });
-    await service.flush();
-    expect(transport.calls).toHaveLength(0);
-    await service.stop();
-  });
-
-  test("uses the latest badge count and FIFO order for stops and asks", async () => {
-    const root = await createRoot();
-    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 });
-    const transport = new RecordingTransport();
-    const service = await PushService.open({ config: config(root), registry, transport, endpointSpacingMs: 0 });
-    await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "private", subscription });
-    const session = observedSession(false);
-    const other = { ...observedSession(true), instanceId: "push-other-instance-0001" };
-    transport.blockWhen = () => transport.calls.length === 1;
-    const blocked = transport.nextBlockedSend();
-    registry.reconcile({ observed: [{ ...session, busy: true }], retained: new Set() });
-    registry.reconcile({ observed: [{ ...session, busy: false }], retained: new Set() });
-    const release = await blocked;
-    registry.reconcile({ observed: [{ ...session, busy: true }], retained: new Set() });
-    registry.reconcile({ observed: [{ ...session, busy: false }], retained: new Set() });
-    registry.reconcile({ observed: [{ ...session, busy: false }, other], retained: new Set() });
-    release();
-    await service.flush();
-    registry.reconcile({ observed: [{ ...session, busy: false, inputRequired: true }, other], retained: new Set() });
-    await service.flush();
-    const calls = transport.calls.filter(call => JSON.parse(call.payload).instanceId === session.instanceId);
-    const messages = calls.map(call => parseAttentionPushMessage(JSON.parse(call.payload)));
-    expect(messages.map(message => message.type)).toEqual([
-      "activity_stop", "activity_stop", "attention",
-    ]);
-    expect(messages.map(message => message.pendingAskCount)).toEqual([0, 1, 2]);
-    await service.stop();
-  });
-
-  test("cleans only the failed stop-delivery subscription and ignores presentation-only renewal", async () => {
-    const root = await createRoot();
-    const gatewayConfig = config(root);
-    const statePath = join(gatewayConfig.paths.stateDir, "push-state.json");
-    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 });
-    const transport = new RecordingTransport();
-    const service = await PushService.open({ config: gatewayConfig, registry, transport, endpointSpacingMs: 0 });
-    await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "private", subscription });
-    const sample = (busy: boolean): void => {
-      registry.reconcile({ observed: [{ ...observedSession(false), busy }], retained: new Set() });
-    };
-    const storedLabels = async (): Promise<readonly string[]> => {
-      const state = JSON.parse(await readFile(statePath, "utf8")) as {
-        readonly subscriptions: readonly { readonly keys: PushSubscriptionKeys }[];
-      };
-      return state.subscriptions.map(entry => keyLabel(entry.keys));
-    };
-    transport.blockWhen = () => true;
-    const firstBlocked = transport.nextBlockedSend();
-    sample(true);
-    sample(false);
-    const releaseFirst = await firstBlocked;
-    const renewed = { ...subscription, keys: renewedKeys };
-    await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "preview", subscription: renewed });
-    expect(transport.calls).toHaveLength(1);
-    releaseFirst(pushError(410));
-    await service.flush();
-    expect(await storedLabels()).toEqual(["renewed"]);
-
-    const secondBlocked = transport.nextBlockedSend();
-    sample(true);
-    sample(false);
-    const releaseSecond = await secondBlocked;
-    await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "session", subscription: renewed });
-    expect(transport.calls.map(call => keyLabel(call.subscription.keys))).toEqual(["previous", "renewed"]);
-    releaseSecond(pushError(404));
-    await service.flush();
-    expect(await storedLabels()).toEqual([]);
     await service.stop();
   });
 
@@ -595,7 +366,7 @@ describe("Web Push service", () => {
         .map(call => parseAttentionPushMessage(JSON.parse(call.payload)));
       expect(messages.map(message => message.type)).toEqual(["attention", "attention", "clear"]);
       expect(messages.map(message => message.pendingAskCount)).toEqual([1, 1, 0]);
-      expect(messages.map(message => message.type === "activity_stop" ? undefined : message.requestId)).toEqual([
+      expect(messages.map(message => message.requestId)).toEqual([
         "push-request-identity-0001",
         "push-request-identity-0001",
         "push-request-identity-0001",
@@ -812,28 +583,6 @@ describe("Web Push service", () => {
       release();
       await service.flush();
       expect(transport.calls).toHaveLength(1);
-    } finally { await service.stop(); }
-  });
-
-  test("a legacy activity stop that waited for its subscription's turn is dropped once the session resumed", async () => {
-    const root = await createRoot();
-    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 }), transport = new RecordingTransport();
-    const service = await PushService.open({ config: config(root), registry, transport, endpointSpacingMs: 20 });
-    const session = observedSession(false), asking = { ...observedSession(true), instanceId: "push-other-instance-0001" };
-    try {
-      await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, subscription });
-      registry.reconcile({ observed: [{ ...session, busy: true }], retained: new Set() });
-      transport.blockWhen = () => transport.calls.length === 1;
-      registry.reconcile({ observed: [{ ...session, busy: true }, asking], retained: new Set() });
-      const release = await transport.nextBlockedSend();
-      // The stop edge passes its queue-time checks and waits behind the held push (one event-loop
-      // turn drains the microtasks that get it there); then the session resumes.
-      registry.reconcile({ observed: [{ ...session, busy: false }, asking], retained: new Set() });
-      await new Promise(resolve => setImmediate(resolve));
-      registry.reconcile({ observed: [{ ...session, busy: true }, asking], retained: new Set() });
-      release();
-      await service.flush();
-      expect(transport.calls.map(call => parseAttentionPushMessage(JSON.parse(call.payload)).type)).toEqual(["attention"]);
     } finally { await service.stop(); }
   });
 

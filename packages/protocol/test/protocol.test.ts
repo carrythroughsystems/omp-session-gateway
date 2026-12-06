@@ -100,55 +100,25 @@ describe("strict protocol validation", () => {
     for (const busy of [null, undefined, "false", 0, [], {}]) {
       expect(() => parseSessionListResponse({ revision: 1, sessions: [metadata({ busy })] })).toThrow(ProtocolValidationError);
     }
-    expect(() => parseSessionEvent({ type: "activity_stop", revision: 1, session: metadata({ busy: false }) })).toThrow(ProtocolValidationError);
   });
 
-  test("accepts exact v2 stop payloads without accepting request identities or capability fields", () => {
-    const stop = { version: 2, type: "activity_stop", instanceId, generation: 1, pendingAskCount: 0, title: "OMP session activity stopped" } as const;
-    expect(parseAttentionPushMessage({ ...stop, body: "Example session" })).toEqual({ ...stop, body: "Example session" });
-    for (const patch of [
-      { version: 1 }, { generation: 0 }, { generation: Number.MAX_SAFE_INTEGER + 1 },
-      { pendingAskCount: -1 }, { pendingAskCount: 1001 }, { title: "OMP session completed" },
-      { requestId: "request-identity-000001" }, { url: capability }, { body: "x".repeat(257) },
-    ]) expect(() => parseAttentionPushMessage({ ...stop, ...patch })).toThrow(ProtocolValidationError);
-    for (const key of Object.keys(stop)) {
-      const incomplete: Record<string, unknown> = { ...stop };
-      delete incomplete[key];
-      expect(() => parseAttentionPushMessage(incomplete)).toThrow(ProtocolValidationError);
-    }
-  });
-
-  test("round-trips strict notification data and routes for attention and activity stops", () => {
+  test("round-trips strict notification data and routes for attention", () => {
     const attention = { kind: "attention" as const, instanceId, requestId: "request-identity-000001" };
-    const stop = { kind: "activity_stop" as const, instanceId, generation: Number.MAX_SAFE_INTEGER };
-    for (const intent of [attention, stop]) {
-      const { kind, ...identity } = intent;
-      expect(parseNotificationData({ version: 2, type: kind, ...identity })).toEqual(intent);
-      expect(parseNotificationRoute(new URL(notificationRoutePath(intent), "https://gateway.example"))).toEqual(intent);
-    }
-    expect(parseNotificationRoute(new URL("https://gateway.example/collab/" + instanceId + "?generation=1&activity=stopped"))).toEqual({ ...stop, generation: 1 });
+    const { kind, ...identity } = attention;
+    expect(parseNotificationData({ version: 2, type: kind, ...identity })).toEqual(attention);
+    expect(parseNotificationRoute(new URL(notificationRoutePath(attention), "https://gateway.example"))).toEqual(attention);
     for (const query of [
-      "activity=stopped", "activity=stopped&generation=0", "activity=stopped&generation=01",
-      "activity=stopped&generation=1.0", "activity=stopped&generation=1e2", "activity=stopped&generation=%2B1",
-      "activity=stopped&generation=9007199254740992", "activity=stopped&generation=1&generation=1",
-      "activity=stopped&activity=stopped&generation=1", "activity=stopped&generation=1&extra=1",
-      "activity=stopped&generation=1&request=" + attention.requestId,
       "request=" + attention.requestId + "&request=" + attention.requestId,
       "request=" + attention.requestId + "&extra=1", "request=short",
     ]) expect(parseNotificationRoute(new URL("https://gateway.example/collab/" + instanceId + "?" + query))).toBeUndefined();
     for (const path of ["short", "invalid_id", "%2F" + instanceId, "%FF", instanceId + "/"]) {
-      expect(parseNotificationRoute(new URL("https://gateway.example/collab/" + path + "?activity=stopped&generation=1"))).toBeUndefined();
+      expect(parseNotificationRoute(new URL("https://gateway.example/collab/" + path + "?request=" + attention.requestId))).toBeUndefined();
     }
-    expect(parseNotificationRoute(new URL(notificationRoutePath(stop) + "#fragment", "https://gateway.example"))).toBeUndefined();
+    expect(parseNotificationRoute(new URL(notificationRoutePath(attention) + "#fragment", "https://gateway.example"))).toBeUndefined();
     for (const value of [
       null, [], { version: 1, type: "attention", instanceId, requestId: attention.requestId },
       { version: 2, type: "clear", instanceId, requestId: attention.requestId },
       { version: 2, type: "attention", instanceId, requestId: attention.requestId, generation: 1 },
-      { version: 2, type: "activity_stop", instanceId, generation: 1, requestId: attention.requestId },
-      { version: 2, type: "activity_stop", instanceId, generation: "1" },
-      { version: 2, type: "activity_stop", instanceId, generation: 0 },
-      { version: 2, type: "activity_stop", instanceId },
-      { type: "activity_stop", instanceId, generation: 1 },
     ]) expect(parseNotificationData(value)).toBeUndefined();
   });
 
@@ -397,8 +367,8 @@ describe("strict protocol validation", () => {
       expect(observedSessionFromSnapshot(snapshot).title).toBe("safetext");
       expect(parseFleetLabel(sessionName)).toBe("safetext");
       expect(parseAttentionPushMessage({
-        version: 2, type: "activity_stop", instanceId, generation: 1,
-        pendingAskCount: 0, title: "OMP session activity stopped", body: sessionName,
+        version: 2, type: "attention", instanceId, generation: 1, requestId: "request-label-000001",
+        pendingAskCount: 1, title: "OMP session needs attention", body: sessionName,
       })).toMatchObject({ body: "safetext" });
     }
   });

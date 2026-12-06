@@ -23,7 +23,7 @@ import {
   writePrivateTextFile,
 } from "./config.ts";
 import { SafeLogger } from "./logger.ts";
-import { SessionRegistry, type SessionActivityStopEvent } from "./registry.ts";
+import { SessionRegistry } from "./registry.ts";
 
 const PUSH_STATE_VERSION = 1 as const;
 const MAX_PUSH_SUBSCRIPTIONS = 8;
@@ -258,7 +258,6 @@ export class PushService {
   #mutationTail = Promise.resolve();
   #deliverySequence = 0;
   #unsubscribeRegistry: (() => void) | undefined;
-  #unsubscribeActivityStops: (() => void) | undefined;
   #stopped = false;
   #fleet: FleetPushAdapter | undefined;
   readonly #fleetReady = Promise.withResolvers<void>();
@@ -288,9 +287,6 @@ export class PushService {
       subscription.expirationTime === null || subscription.expirationTime > Date.now(),
     );
     this.#unsubscribeRegistry = this.#registry.subscribeWithSnapshot(event => this.#acceptRegistryEvent(event));
-    this.#unsubscribeActivityStops = this.#registry.subscribeActivityStops(event => {
-      if (!this.#stopped) this.#queueActivityStop(event);
-    });
   }
 
   static async open(options: {
@@ -457,8 +453,6 @@ export class PushService {
     this.#fleetReady.resolve();
     this.#unsubscribeRegistry?.();
     this.#unsubscribeRegistry = undefined;
-    this.#unsubscribeActivityStops?.();
-    this.#unsubscribeActivityStops = undefined;
     await this.flush();
   }
 
@@ -562,36 +556,6 @@ export class PushService {
     }, subscriptionReplay, requestAlias);
   }
 
-  #queueActivityStop(event: SessionActivityStopEvent): void {
-    const { instanceId, generation } = event.session;
-    // A later ask, resume, unreadable poll, or replacement invalidates this edge even if the
-    // session has already returned to the same stopped metadata while delivery was queued.
-    const currentStop = (): SessionMetadata | undefined => {
-      const current = this.#registry.authorizeLaunch(instanceId, generation, "view");
-      if (current.status !== "ok") return undefined;
-      const { session } = current;
-      if (!session.canView || session.busy !== false || session.inputRequired || session.ask !== undefined) return undefined;
-      return this.#registry.isCurrentActivityStop(event) ? session : undefined;
-    };
-    this.#queueDelivery(instanceId, "activity_stop", async sequence => {
-      const pendingAskCount = this.#pendingAskCount();
-      const session = currentStop();
-      if (session === undefined) return;
-      await this.#deliver(sequence, subscription => {
-        const body = sessionNotificationBody(session, subscription.detailLevel === "private" ? "private" : "session");
-        return {
-          version: PUSH_API_VERSION,
-          type: "activity_stop",
-          instanceId,
-          generation,
-          pendingAskCount,
-          title: "OMP session activity stopped",
-          ...(body === undefined ? {} : { body }),
-        };
-      }, undefined, false, 0, () => currentStop() !== undefined);
-    });
-  }
-
   #queueClear(instanceId: string, requestId: string): void {
     const pendingAskCount = this.#pendingAskCount();
     const entry = this.#qualificationAliases.get(instanceId);
@@ -609,7 +573,7 @@ export class PushService {
 
   #queueDelivery(instanceId: string, kind: AttentionPushMessage["type"], send: (sequence: number) => Promise<void>, subscriptionReplay = false, requestAlias = 0): void {
     const sequence = ++this.#deliverySequence;
-    this.#logger.event("info", "push.queue_accepted", { sequence, request_alias: requestAlias, attention: kind === "attention", clear: kind === "clear", activity_stop: kind === "activity_stop", subscription_replay: subscriptionReplay });
+    this.#logger.event("info", "push.queue_accepted", { sequence, request_alias: requestAlias, attention: kind === "attention", clear: kind === "clear", subscription_replay: subscriptionReplay });
     const prior = this.#deliveryChains.get(instanceId) ?? Promise.resolve();
     const delivery = prior
       .then(() => send(sequence))
@@ -622,14 +586,12 @@ export class PushService {
     this.#deliveryChains.set(instanceId, delivery);
   }
 
-  /** `stillCurrent` is rechecked with the live subscription inside the send slot, after any pacing wait. */
   async #deliver(
     sequence: number,
     messageFor: (subscription: StoredPushSubscription) => AttentionPushMessage,
     selectedSubscriptions?: readonly StoredPushSubscription[],
     subscriptionReplay = false,
     requestAlias = 0,
-    stillCurrent: () => boolean = () => true,
   ): Promise<void> {
     // Discovery may finish while the coordinator is still loading private recipient state.
     // Do not downgrade those devices to v2 during that startup window.
@@ -647,11 +609,11 @@ export class PushService {
         // Unsubscribe, eviction, or renewal may have happened while this send waited for its turn.
         const subscription = this.#subscriptions.find(candidate => candidate.endpoint === selected.endpoint && candidate.identityKey === selected.identityKey);
         if (subscription === undefined || !this.#identityAllowed(subscription.identityKey) ||
-          this.#fleet?.includes(subscription.identityKey, subscription.endpoint) || !stillCurrent()) return;
+          this.#fleet?.includes(subscription.identityKey, subscription.endpoint)) return;
         const message = messageFor(subscription);
         const start = performance.now();
         this.#logger.event("info", "push.send_started", { sequence, request_alias: requestAlias, attention: message.type === "attention", clear: message.type === "clear",
-          activity_stop: message.type === "activity_stop", subscriptions: subscriptions.length, subscription_replay: subscriptionReplay });
+          subscriptions: subscriptions.length, subscription_replay: subscriptionReplay });
         try {
           transmitting();
           await this.#transport.send(subscription, JSON.stringify(message), {

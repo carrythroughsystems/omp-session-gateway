@@ -32,21 +32,20 @@ const identity: AndroidPushIdentity = { tag: "v0.6.0-prealpha.1", candidate: { t
 const baseline: PushDeviceBaseline = { wifi: true, mobile: true, airplane: false, forcedDoze: false, batteryOverride: false, awake: true, locked: false, webApkTask: false, chromeNotificationsAllowed: true, webApkNotificationsAllowed: true };
 const browserBaseline: PushBrowserBaseline = { subscribed: true, permission: "granted", detail: "session" };
 /** `staleSocket`: after a radio change brings the phone online (`after: "airplane"`, only the return from Airplane mode), Play Services' fresh push socket delivers what it held, then dies silently; pushes sent within `ms` of the change wait until it reconnects. */
-interface FakeOptions { failAfter?: number; forceDelivery?: boolean; dozeDelivery?: boolean; dozeHeld?: boolean; deferredAfterDoze?: boolean; staleSocket?: { ms: number; after: "airplane" | "any" }; cellular?: boolean; duplicate?: boolean; wrongTap?: boolean; cleanupFail?: PushCleanupStep; dndFlipAfter?: number; overlaps?: number; frozenHeartbeat?: boolean; browserPermission?: PushBrowserBaseline["permission"]; shutdownNotification?: boolean;
+interface FakeOptions { failAfter?: number; forceDelivery?: boolean; dozeDelivery?: boolean; dozeHeld?: boolean; deferredAfterDoze?: boolean; staleSocket?: { ms: number; after: "airplane" | "any" }; cellular?: boolean; duplicate?: boolean; wrongTap?: boolean; cleanupFail?: PushCleanupStep; dndFlipAfter?: number; overlaps?: number; browserPermission?: PushBrowserBaseline["permission"]; shutdownNotification?: boolean;
   /** Holds delivery after the denied-to-granted permission transition. */ permissionRecoveryMs?: number;
   /** The directory shows the waiting asks newest first. */ wrongOrder?: boolean; /** That triage control reaches the gateway. */ triageMutation?: TriageAction["kind"]; /** A delayed stale tap still launches. */ staleLaunch?: boolean;
-  /** A foreign post arrives while an owned activity-stop notice is showing. */ foreignDuringStop?: boolean;
   fleetFailure?: "enrollment" | "badge" | "revocation" | "sinks" | "remote-tap" | "remote-stale-tap" | "retained" |
     "clear" | "race-clear" | "restart-clear" | "restart-no-realert" | "restart-duplicate" |
     "restart-second-realert" | "restart-remote-repeat" | "stale-row" | "stopped-replay" }
 const SECONDARY = "synthetic-secondary";
 const REMOTE = "synthetic-remote";
 function fake(options: FakeOptions = {}) {
-  let overlaps = options.overlaps ?? 0; let foreignDuringStop = options.foreignDuringStop === true;
+  let overlaps = options.overlaps ?? 0;
   let time = 0; let effects = 0; let started = false; let generation = 1; let request = 0; let askedAt = 0;
-  let asking = false; let busy = false; let stopped = false; let forced = false; let asleep = false; let offline = false; let dozed = false; let deferredClear = false;
+  let asking = false; let forced = false; let asleep = false; let offline = false; let dozed = false; let deferredClear = false;
   let socketStaleUntil = -Infinity; let heldAsk = false; let heldClear = false;
-  let shown: "attention" | "activity_stop" | undefined, phase = "";
+  let shown: "attention" | undefined, phase = "";
   // The subscription detail each notice was sent at: a Private notice has no body.
   let shownDetail = browserBaseline.detail;
   // `clearing`: the gateway's clear for a removed host's ask is still in flight to the device.
@@ -61,15 +60,15 @@ function fake(options: FakeOptions = {}) {
   const cleanup: PushCleanupStep[] = []; const checkpoints: Record<string, unknown>[] = [];
   const since = (at: number) => new Date(Date.UTC(2026, 0, 1) + at).toISOString();
   const primarySnapshot = (): SessionMetadata | undefined => started ? { instanceId: "synthetic-instance", generation, title: "Synthetic fixture", cwdLabel: "synthetic-project", canView: true, canControl: true,
-    inputRequired: asking, busy, startedAt: "2026-01-01T00:00:00.000Z", lastSeenAt: since(options.frozenHeartbeat ? 0 : Math.floor(time / 10_000) * 10_000),
+    inputRequired: asking, startedAt: "2026-01-01T00:00:00.000Z", lastSeenAt: since(Math.floor(time / 10_000) * 10_000),
     ...(asking ? { ask: { requestId: `synthetic-request-${request}`, since: since(askedAt) }, qualificationPushAlias: 1 } : {}) } : undefined;
   const secondarySnapshot = (): SessionMetadata | undefined => second.started ? { instanceId: SECONDARY, generation: 1, title: "Synthetic fixture", cwdLabel: "synthetic-secondary-project", canView: true, canControl: true,
-    inputRequired: second.asking, busy: false, startedAt: "2026-01-01T00:00:00.000Z", lastSeenAt: since(Math.floor(time / 10_000) * 10_000),
+    inputRequired: second.asking, startedAt: "2026-01-01T00:00:00.000Z", lastSeenAt: since(Math.floor(time / 10_000) * 10_000),
     ...(second.asking ? { ask: { requestId: `synthetic-secondary-request-${second.request}`, since: since(second.askedAt) }, qualificationPushAlias: 1 } : {}) } : undefined;
   const remoteSnapshot = (): SessionMetadata | undefined => {
     if (!remote.started) return;
     const { ask: _ask, ...local } = primarySnapshot()!;
-    return { ...local, instanceId: REMOTE, generation: remote.generation, inputRequired: remote.asking, busy: false,
+    return { ...local, instanceId: REMOTE, generation: remote.generation, inputRequired: remote.asking,
       ...(remote.asking ? { ask: { requestId: `synthetic-remote-request-${remote.request}`, since: since(remote.askedAt) }, qualificationPushAlias: 1 } : {}) };
   };
   const sessions = () => [primarySnapshot(), secondarySnapshot(), remoteSnapshot()].filter((session): session is SessionMetadata => session !== undefined);
@@ -192,8 +191,6 @@ function fake(options: FakeOptions = {}) {
       if (operation === "start") started = true;
       if (operation === "ask") { asking = true; request++; askedAt = time; pending = true; show(); }
       if (operation === "answer") { asking = false; pending = false; if (shown === "attention") { if (options.deferredAfterDoze && dozed) deferredClear = true; else if (time < socketStaleUntil) heldClear = true; else shown = undefined; } }
-      if (operation === "busy") { busy = true; stopped = false; }
-      if (operation === "release") { busy = false; stopped = true; shown = "activity_stop"; shownDetail = browser.detail; }
       if (operation === "replace") generation++;
       if (operation === "stop") started = false;
     }); },
@@ -202,7 +199,7 @@ function fake(options: FakeOptions = {}) {
     closePwa: async () => { await effect(() => { device.webApkTask = false; }); },
     openPwa: async () => { await effect(() => { device.webApkTask = true; forced = false; if (deferredClear) { shown = undefined; deferredClear = false; } show(); }); },
     lock: async () => { await effect(() => { device.locked = true; device.awake = false; }); },
-    observe: async (session, kind, detail) => {
+    observe: async (session, detail) => {
       if (session.instanceId === REMOTE) {
         if (remote.clearing) { remote.clearing = false; remote.shown = false; }
         return { count: remote.shown && session.ask?.requestId === remote.shownRequest &&
@@ -211,24 +208,22 @@ function fake(options: FakeOptions = {}) {
       }
       // Waiting lets an in-flight removal clear land.
       if (session.instanceId === SECONDARY && second.clearing) { second.shown = false; second.clearing = false; }
-      // As on the device, a host has one owned tag, whichever kind of notice it shows.
-      const notice = session.instanceId === SECONDARY ? second.shown ? "attention" : undefined : shown;
+      const visible = session.instanceId === SECONDARY ? second.shown : shown !== undefined;
       const sentPrivate = (session.instanceId === SECONDARY ? second.detail : shownDetail) === "private";
-      if (notice === "activity_stop" && foreignDuringStop) { foreignDuringStop = false; throw new NotificationOverlapError(); }
       const duplicate = options.duplicate || options.fleetFailure === "restart-duplicate" &&
         phase === "fleet_restart_verified" && restartClears.size > 0 && session.instanceId !== SECONDARY;
-      return { count: notice === undefined ? 0 : duplicate ? 2 : 1, titleMatches: notice === kind, bodyMatches: notice === kind && sentPrivate === (detail === "private"), forbiddenFound: false };
+      return { count: visible ? duplicate ? 2 : 1 : 0, titleMatches: visible, bodyMatches: visible && sentPrivate === (detail === "private"), forbiddenFound: false };
     },
     notificationCleared: async session => {
       if (session.instanceId === REMOTE) {
         if (remote.clearing) { remote.clearing = false; remote.shown = false; }
         return !remote.shown;
       }
-      return (await runtime.observe(session, "attention", "private")).count === 0;
+      return (await runtime.observe(session, "private")).count === 0;
     },
     dismissOwned: async () => { await effect(() => { shown = undefined; second.shown = false; second.clearing = false; }); },
     presentation: async session => device.locked && (session.instanceId === REMOTE ? remote.shown : shown === "attention"),
-    async tap(session, kind, stale) { await effect(() => { if (session.instanceId === SECONDARY) second.shown = false; else shown = undefined; device.webApkTask = true; });
+    async tap(session, stale) { await effect(() => { if (session.instanceId === SECONDARY) second.shown = false; else shown = undefined; device.webApkTask = true; });
       if (session.instanceId === REMOTE) {
         tappedRole = "remote";
         if (remote.started || options.fleetFailure !== "stopped-replay") remote.shown = false;
@@ -240,10 +235,10 @@ function fake(options: FakeOptions = {}) {
       }
       tappedRole = "primary";
       const live = sessions().find(item => item.instanceId === session.instanceId);
-      const current = live !== undefined && live.generation === session.generation && (kind === "activity_stop" || live.ask?.requestId === session.ask?.requestId);
-      const launches = current || (stale && kind === "attention" && options.staleLaunch === true) ? 1 : 0;
+      const current = live !== undefined && live.generation === session.generation && live.ask?.requestId === session.ask?.requestId;
+      const launches = current || (phase === "stale_taps_verified" && stale && options.staleLaunch === true) ? 1 : 0;
       return { launches, successful: launches, currentGeneration: current, currentRequest: current,
-        scrubbedBeforeNetwork: true, writable: current && (kind === "attention" || options.wrongTap === true), readOnly: current && kind === "activity_stop", expired: stale && !current };
+        scrubbedBeforeNetwork: true, writable: current && options.wrongTap !== true, readOnly: current && options.wrongTap === true, expired: stale && !current };
     },
     async triage(action) {
       let mutations = 0;
@@ -303,11 +298,11 @@ function fake(options: FakeOptions = {}) {
       if (step === "doze") { device.forcedDoze = false; device.batteryOverride = false; }
       if (step === "network") { device.wifi = baseline.wifi; device.mobile = baseline.mobile; device.airplane = baseline.airplane; }
       if (step === "task") { device.webApkTask = baseline.webApkTask; device.locked = baseline.locked; device.awake = baseline.awake; }
-      if (step === "fixture") { started = false; second.started = false; if (options.shutdownNotification) shown = "activity_stop"; }
+      if (step === "fixture") { started = false; second.started = false; if (options.shutdownNotification) shown = "attention"; }
       if (step === "fleet") { remote.started = false; remote.asking = false; remote.shown = false; remote.prepared = false; remote.selected = false; progress.fleetPrepared = false; }
     },
   };
-  return { runtime, cleanup, checkpoints, state: () => ({ started, asking, browser, device, shown, effects, stopped, secondaryStarted: second.started, localRecords: held.size + hidden.length, remoteStarted: remote.started, fleetPrepared: remote.prepared }),
+  return { runtime, cleanup, checkpoints, state: () => ({ started, asking, browser, device, shown, effects, secondaryStarted: second.started, localRecords: held.size + hidden.length, remoteStarted: remote.started, fleetPrepared: remote.prepared }),
     input: { identity, progress: undefined, runtime, checkpoint: async (p: Record<string, unknown>) => { checkpoints.push(structuredClone(p)); }, pixel: async <T>(_owner: string, action: () => Promise<T>) => action() } };
 }
 
@@ -316,7 +311,7 @@ function eventBackedTelemetry(host: ReturnType<typeof fake>) {
   let sequence = 0, ordinal = 0;
   const append = (clear: boolean) => {
     sequence++;
-    const fields = { sequence, request_alias: 1, attention: !clear, clear, activity_stop: false, subscription_replay: false };
+    const fields = { sequence, request_alias: 1, attention: !clear, clear, subscription_replay: false };
     const event = (name: string, values: Record<string, number | boolean>) => events.push({
       timestamp: "2026-01-01T00:00:00.000Z", level: "info", index: events.length + 1, event: name, ...values,
     });
@@ -360,7 +355,7 @@ test.each(["unknown", "accepted", "ambiguous", "privacy", "late", "transient", "
     if (scenario === "exhausted") metrics.deliveryRearmCount = 1;
     let failure: unknown;
     try {
-      await waitForPushDelivery({ runtime: host.runtime, session, detail: "private", kind: "attention", phase: "private_verified", timeout: 60_000,
+      await waitForPushDelivery({ runtime: host.runtime, session, detail: "private", phase: "private_verified", timeout: 60_000,
         metrics, window, onTimeout: value => { lateObserver = value; }, rearm: async (_old, late) => {
           expect(lateObserver).toBeDefined();
           await late(); rearms++;
@@ -488,7 +483,7 @@ test("502 review execution expiry during a delivery pause retains timings and la
   const session: SessionMetadata = { instanceId: "synthetic-delivery", generation: 1, canView: true, canControl: true,
     inputRequired: true, startedAt: "2026-01-01T00:00:00.000Z", lastSeenAt: "2026-01-01T00:00:00.000Z",
     ask: { requestId: "synthetic-request", since: "2026-01-01T00:00:00.000Z" } };
-  const error = await waitForPushDelivery({ runtime: host.runtime, session, kind: "attention", detail: "private",
+  const error = await waitForPushDelivery({ runtime: host.runtime, session, detail: "private",
     phase: "triage_verified", timeout: 60_000, metrics, execution, onTimeout: value => { sample = value; } }).catch(error => error);
   expect(normalizeQualificationFailures(error)).toMatchObject([{
     lane: "androidPush", step: "triage_verified", reason: "deadline_exceeded", observations: { firstDeliveryMs: 500, controllerDeadline: true },
@@ -564,7 +559,7 @@ test.each(["poll", "telemetry", "ownership", "request"] as const)("509 round2 or
   });
   if (stage === "ownership") host.runtime.deliveryOwnership = fail;
   if (stage === "request") { metrics.deliveryRearmCount = 1; host.runtime.deliveryRequestMatches = fail; }
-  const error = await waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention",
+  const error = await waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private",
     phase: "private_verified", timeout: 1, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     execution: { signal: controller.signal, deadline: performance.now() + 60_000, nextFailureId: () => 1 } }).catch(error => error);
   expect(privateQualificationFailureDiagnostic(error).map(entry => entry.message)).toContain(raw.message);
@@ -728,7 +723,7 @@ test.each([false, true])("500 request attestation preserves containment after ex
   const failure = aggregate ? new AggregateError([contained], "synthetic nested containment") : contained;
   metrics.deliveryRearmCount = 1;
   host.runtime.deliveryRequestMatches = async () => { controller.abort(); throw failure; };
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "session", kind: "attention",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "session",
     phase: "private_verified", timeout: 60_000,
     execution: { signal: controller.signal, deadline: performance.now() + 60_000, nextFailureId: () => 1 } })).rejects.toBe(failure);
 });
@@ -794,7 +789,7 @@ test("500 timed-out ask keeps its sampler until rearm clear settlement", async (
   host.runtime.deliveryTelemetry = async () => ({ sufficient: false, subscriptionCount: 1, sends: 1, acknowledgements: 0, failures: 1,
     retryable: true, httpStatus: 503, requestAlias: 1 });
   const failure = new Error("synthetic clear failure");
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private",
     phase: "private_verified", timeout: 1, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     onTimeout: value => { sample = value; }, rearm: async () => { throw failure; } })).rejects.toBe(failure);
   expect(sample).toBeDefined();
@@ -808,7 +803,7 @@ test("500 delivered ask disarms its pre-ask sampler before telemetry", async () 
   const session = (await host.runtime.snapshot("epoch"))!;
   let sample: (() => Promise<void>) | undefined = async () => {};
   host.runtime.deliveryTelemetry = async () => { throw new Error("synthetic telemetry failure"); };
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "session", kind: "attention",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "session",
     phase: "private_verified", timeout: 60_000, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     onTimeout: value => { sample = value; } })).rejects.toMatchObject({ evidence: { reason: "invalid_evidence" } });
   expect(sample).toBeUndefined();
@@ -823,7 +818,7 @@ test("500 expiry after a settled rearm cannot reinstate the old ask sampler", as
   host.runtime.observe = async () => ({ count: 0, titleMatches: true, bodyMatches: true, forbiddenFound: false });
   host.runtime.deliveryTelemetry = async () => ({ sufficient: false, subscriptionCount: 1, sends: 1, acknowledgements: 0, failures: 1,
     retryable: true, httpStatus: 503, requestAlias: 1 });
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private",
     phase: "private_verified", timeout: 1, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     execution: { signal: controller.signal, deadline: performance.now() + 60_000, nextFailureId: () => 1 },
     onTimeout: value => { sample = value; }, rearm: async () => {
@@ -914,7 +909,7 @@ test("R1 fractional monotonic measurements remain typed and R4 telemetry errors 
   let late: (() => Promise<void>) | undefined, arrived = false;
   host.runtime.observe = async () => ({ count: arrived ? 1 : 0, titleMatches: true, bodyMatches: true, forbiddenFound: false });
   host.runtime.deliveryTelemetry = async () => { throw new Error("SYNTHETIC-RAW-ERROR"); };
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private",
     phase: "private_verified", timeout: 501, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     onTimeout: sample => { late = sample; } })).rejects.toMatchObject({ evidence: { class: "harness", reason: "invalid_evidence" } });
   expect(late).toBeDefined();
@@ -931,7 +926,7 @@ test("R2 a foreign failed send cannot invoke the fixture re-arm callback", async
   host.runtime.observe = async () => ({ count: 0, titleMatches: true, bodyMatches: true, forbiddenFound: false });
   host.runtime.deliveryTelemetry = async () => ({ sufficient: false, subscriptionCount: 1, sends: 1, acknowledgements: 0, failures: 1, retryable: true, httpStatus: 503, requestAlias: 2 });
   let rearms = 0;
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private",
     phase: "private_verified", timeout: 1, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     rearm: async () => { rearms++; throw new Error("foreign send caused mutation"); } })).rejects.toMatchObject({ evidence: { class: "harness", reason: "invalid_evidence" } });
   expect(rearms).toBe(0);
@@ -946,7 +941,7 @@ test("R2 a product failure after telemetry still stops before re-arm", async () 
   host.runtime.deliveryTelemetry = async () => {
     duplicate = true; return { sufficient: false, subscriptionCount: 1, sends: 1, acknowledgements: 0, failures: 1, retryable: true, httpStatus: 503, requestAlias: 1 };
   };
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private",
     phase: "private_verified", timeout: 1, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     rearm: async () => { rearms++; throw new Error("product failure caused mutation"); } })).rejects.toMatchObject({ evidence: { class: "product", reason: "privacy_failed" } });
   expect(rearms).toBe(0);
@@ -974,7 +969,7 @@ test("R2 deadline expiry records elapsed time and installs the late-post observe
   const session = (await host.runtime.snapshot("synthetic"))!;
   host.runtime.observe = async () => ({ count: 1, titleMatches: true, bodyMatches: true, forbiddenFound: false });
   let late: (() => Promise<void>) | undefined;
-  const failure = waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention",
+  const failure = waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private",
     phase: "private_verified", timeout: 60_000,
     execution: { signal: new AbortController().signal, deadline: performance.now() - 1, nextFailureId: () => 1 },
     onTimeout: sample => { late = sample; } });
@@ -1010,7 +1005,7 @@ test.each(["telemetry", "request"] as const)("495 R6 cancellation during %s cann
   host.runtime.deliveryRequestMatches = async () => { controller.abort(); return true; };
   if (stage === "request") metrics.deliveryRearmCount = 1;
   let sample: (() => Promise<void>) | undefined;
-  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention", phase: "private_verified",
+  await expect(waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", phase: "private_verified",
     timeout: 60_000, window: { lane: "androidPush", phase: "private_verified", after: 0, ordinal: 1 },
     execution: { signal: controller.signal, deadline: performance.now() + 60_000, nextFailureId: () => 1 },
     onTimeout: value => { sample = value; } })).rejects.toMatchObject({ evidence: {
@@ -1101,7 +1096,7 @@ test("R3 each delivery keeps its own first and second timing in a multi-delivery
   const session = (await host.runtime.snapshot("synthetic"))!;
   let at = 500;
   host.runtime.observe = async () => ({ count: host.runtime.now() >= at ? 1 : 0, titleMatches: true, bodyMatches: true, forbiddenFound: false });
-  const deliver = () => waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", kind: "attention", phase: "clear_verified", timeout: 60_000 });
+  const deliver = () => waitForPushDelivery({ runtime: host.runtime, session, metrics, detail: "private", phase: "clear_verified", timeout: 60_000 });
   await deliver(); at = 1_500; await deliver();
   expect(metrics).toMatchObject({ firstDeliveryMs: 500, deliveryTimings: [500, 0, 1_000, 0] });
 });
@@ -1387,13 +1382,12 @@ test("notification authentication reveals the PIN from Pixel's standalone finger
 test("tap authorization rejects the wrong role, stale generation, missing request, and malformed body", () => {
   const session = { generation: 2, ask: { requestId: "synthetic-current", since: "2026-01-01T00:00:00Z" } };
   const body = { mode: "control", generation: 2, requestId: "synthetic-current" };
-  expect(observePushLaunch(session, "attention", JSON.stringify(body))).toEqual({ currentGeneration: true, currentRequest: true, modeMatches: true });
-  expect(observePushLaunch(session, "activity_stop", JSON.stringify(body)).modeMatches).toBe(false);
-  expect(observePushLaunch(session, "attention", JSON.stringify({ ...body, mode: "view" })).modeMatches).toBe(false);
-  expect(observePushLaunch(session, "attention", JSON.stringify({ ...body, generation: 1 })).currentGeneration).toBe(false);
-  expect(observePushLaunch({ generation: 2 }, "attention", JSON.stringify({ mode: "control", generation: 2 })).currentRequest).toBe(false);
-  expect(observePushLaunch(session, "attention", JSON.stringify({ ...body, requestId: "synthetic-stale" })).currentRequest).toBe(false);
-  for (const malformed of [undefined, "null", "[]", "{"]) expect(observePushLaunch(session, "attention", malformed)).toEqual({ currentGeneration: false, currentRequest: false, modeMatches: false });
+  expect(observePushLaunch(session, JSON.stringify(body))).toEqual({ currentGeneration: true, currentRequest: true, modeMatches: true });
+  expect(observePushLaunch(session, JSON.stringify({ ...body, mode: "view" })).modeMatches).toBe(false);
+  expect(observePushLaunch(session, JSON.stringify({ ...body, generation: 1 })).currentGeneration).toBe(false);
+  expect(observePushLaunch({ generation: 2 }, JSON.stringify({ mode: "control", generation: 2 })).currentRequest).toBe(false);
+  expect(observePushLaunch(session, JSON.stringify({ ...body, requestId: "synthetic-stale" })).currentRequest).toBe(false);
+  for (const malformed of [undefined, "null", "[]", "{"]) expect(observePushLaunch(session, malformed)).toEqual({ currentGeneration: false, currentRequest: false, modeMatches: false });
 });
 
 test("notification denial survives returning to the caller and releases its browser connection", async () => {
@@ -1454,12 +1448,12 @@ test("delayed clears for distinct requests do not look like a duplicate unchange
   const second = { ...first, ask: { ...first.ask, requestId: "synthetic-second" } };
   const resolved = { generation: 1, inputRequired: false };
   const older = { key: "synthetic-key", postedAt: 1 }, newer = { key: "synthetic-key", postedAt: 2 };
-  trackUnchangedNotificationPost(posts, first, "attention", older);
-  trackUnchangedNotificationPost(posts, resolved, "attention", older);
-  trackUnchangedNotificationPost(posts, second, "attention", newer);
-  trackUnchangedNotificationPost(posts, resolved, "attention", newer);
-  trackUnchangedNotificationPost(posts, second, "attention", newer);
-  expect(() => trackUnchangedNotificationPost(posts, second, "attention", { ...newer, postedAt: 3 })).toThrow("posted again for unchanged authoritative state");
+  trackUnchangedNotificationPost(posts, first, older);
+  trackUnchangedNotificationPost(posts, resolved, older);
+  trackUnchangedNotificationPost(posts, second, newer);
+  trackUnchangedNotificationPost(posts, resolved, newer);
+  trackUnchangedNotificationPost(posts, second, newer);
+  expect(() => trackUnchangedNotificationPost(posts, second, { ...newer, postedAt: 3 })).toThrow("posted again for unchanged authoritative state");
 });
 
 test("opaque notification ownership survives platform prefixes but never matches a different topic", () => {
@@ -1701,7 +1695,7 @@ test.each(Object.keys(FLEET_PUSH_DEVELOPMENT_STEPS) as FleetPushDevelopmentStep[
     // The head diagnosis reaches fleet identity in full-lane order, after every legacy head phase.
     if (step === "legacy-head-identity") expect(Object.keys(progress.results)).toEqual([
       "subscription_ready", "private_verified", "session_verified", "preview_verified", "attention_tap_verified",
-      "activity_stop_verified", "stale_generation_verified", "clear_verified", "triage_verified", "stale_taps_verified",
+      "stale_generation_verified", "clear_verified", "triage_verified", "stale_taps_verified",
       "fleet_enrolled", "fleet_private_verified", "fleet_session_verified", "fleet_preview_verified",
     ]);
     expect(progress.results.private_verified !== undefined).toBe(step === "legacy-head-identity");
@@ -1731,8 +1725,8 @@ test.each([["legacy-head-identity", "late"], ["legacy-head-identity", "never"], 
     const host = fake(), { observe, beginNotificationPhase, cleanup } = host.runtime;
     let phase = "", start = -1, cleanupAt = -1, watched = 0;
     host.runtime.beginNotificationPhase = async (epoch, next) => { phase = next ?? phase; await beginNotificationPhase(epoch, next); };
-    host.runtime.observe = async (session, kind, detail) => {
-      const observation = await observe(session, kind, detail);
+    host.runtime.observe = async (session, detail) => {
+      const observation = await observe(session, detail);
       if (phase !== "fleet_session_verified" || session.instanceId === REMOTE) return observation;
       if (start < 0) start = host.runtime.now();
       const elapsed = host.runtime.now() - start;
@@ -1970,7 +1964,7 @@ test.each([false, true])("fleet clear checks the tag after the answered snapshot
   host.runtime.notificationCleared = async session => {
     if (session.instanceId === REMOTE && !session.inputRequired) {
       expect(session.ask).toBeUndefined();
-      expect((await observe(session, "attention", "private")).count).toBe(0);
+      expect((await observe(session, "private")).count).toBe(0);
       settledDeliveryRead = true;
     }
     return cleared(session);
@@ -2126,7 +2120,7 @@ test("fleet sinks scan while the PWA's tapped remote Control session is still al
   let launched: SessionMetadata | undefined, swept = false;
   host.runtime.tap = async (...args) => {
     const result = await tap(...args);
-    if (args[0].instanceId === REMOTE && !args[2]) launched = args[0];
+    if (args[0].instanceId === REMOTE && !args[1]) launched = args[0];
     return result;
   };
   host.runtime.fleet.audit = async epoch => {
@@ -2257,16 +2251,6 @@ test("a notification arriving during fixture shutdown is removed before cleanup 
   expect(androidPushNeedsCleanup(f.checkpoints.at(-1))).toBe(false);
 });
 
-test("elapsed time without another host observation cannot qualify two known-busy polls", async () => {
-  const f = fake({ frozenHeartbeat: true });
-  await expect(runAndroidPush(f.input)).rejects.toThrow();
-  const progress = parseAndroidPushProgress(f.checkpoints.at(-1));
-  expect(progress.results.activity_stop_verified).toMatchObject({ phaseElapsedMs: 111_000 });
-  expect(progress.results.activity_stop_verified?.knownBusyPolls).toBeUndefined();
-  expect(progress.cleanupRequired).toBe(false);
-  expect(f.state()).toMatchObject({ started: false, asking: false, device: baseline, browser: browserBaseline });
-});
-
 test("a DND schedule reactivating during a phase stops it and still restores the baseline", async () => {
   const f = fake({ dndFlipAfter: 3 });
   await expect(runAndroidPush(f.input)).rejects.toThrow("turn Do Not Disturb off on the Pixel for the qualification window");
@@ -2350,7 +2334,7 @@ test("fixture cleanup never signals a reused PID or a foreign process group", as
   }
 });
 
-test("multiple notifications and a stop tap that escalates to Control fail closed", async () => {
+test("multiple notifications and an attention tap without writable Control fail closed", async () => {
   for (const options of [{ duplicate: true }, { wrongTap: true }]) {
     const f = fake(options);
     const failed = runAndroidPush(f.input);
@@ -2359,16 +2343,6 @@ test("multiple notifications and a stop tap that escalates to Control fail close
     expect(f.state().started).toBe(false);
     expect(f.state().device).toEqual(baseline);
   }
-});
-
-// A development run on the operator's gateway re-armed stale_generation_verified for a foreign post
-// while its own activity-stop notice showed. That notice has no clear, so the re-arm waited 160 s for
-// the owned tag to empty and failed the lane.
-test("a foreign post while an owned activity-stop notice shows re-arms without waiting for a clear that never comes", async () => {
-  const f = fake({ foreignDuringStop: true });
-  expect((await runAndroidPush(f.input)).passed).toBe(true);
-  expect(parseAndroidPushProgress(f.checkpoints.at(-1)).results.activity_stop_verified).toMatchObject({ rearmCount: 1, viewOnly: true });
-  expect(f.state()).toMatchObject({ started: false, secondaryStarted: false, shown: undefined, device: baseline });
 });
 
 test("one foreign post re-arms its phase visibly; a second overlap fails rather than hiding it", async () => {
@@ -2581,19 +2555,19 @@ test("a collapsed group hides each child's template and origin, so selection exp
     return `<hierarchy><node bounds="[0,0][400,800]">${groups.map(group).join("")}</node></hierarchy>`;
   };
 
-  // The stale activity-stop tap: the owned alert is one line of a collapsed group of the lane's app.
-  const stopped = { packageName: "org.chromium.webapk.synthetic", tag: "omp-attention-fixture", title: "OMP session activity stopped", body: "Synthetic session · Synthetic project", forbidden: [], originHost: owned };
-  record = { title: stopped.title, body: stopped.body };
-  groups = [{ top: 400, expanded: false, children: [{ title: stopped.title, body: stopped.body, origin: owned }, generic] }];
-  const found = await findAndroidNotification(command, stopped, async () => {});
+  // The owned Session alert is one line of a collapsed group of the lane's app.
+  const attention = { packageName: "org.chromium.webapk.synthetic", tag: "omp-attention-fixture", title: "OMP session needs attention", body: "Synthetic session · Synthetic project", forbidden: [], originHost: owned };
+  record = { title: attention.title, body: attention.body };
+  groups = [{ top: 400, expanded: false, children: [{ title: attention.title, body: attention.body, origin: owned }, generic] }];
+  const found = await findAndroidNotification(command, attention, async () => {});
   expect(taps).toEqual([["360", "420"]]);
-  expect(found.target).toMatchObject({ resource: "android:id/title", text: stopped.title });
-  expect(found.rowNodes.some(node => node.text === stopped.body)).toBe(true);
+  expect(found.target).toMatchObject({ resource: "android:id/title", text: attention.title });
+  expect(found.rowNodes.some(node => node.text === attention.body)).toBe(true);
   expect(found.rowNodes.some(node => node.text === generic.body)).toBe(false);
 
   // Private: the daily app's collapsed group shows the same title. Expanding it reveals its origin, so
   // only the owned group's child is ever selected, and every tap lands on a group's expand button.
-  const privately = { ...stopped, title: "OMP session needs attention", body: "" };
+  const privately = { ...attention, body: "" };
   record = { title: privately.title, body: "" };
   taps.length = 0;
   groups = [
@@ -2799,10 +2773,10 @@ test.each([false, true, "invalid-command"] as const)("495 round2 fixture require
   process.env.OMP_PUSH_FIXTURE_ROOT = root; process.env.OMP_PUSH_FIXTURE_EPOCH = epoch;
   let handler!: Parameters<Parameters<typeof pushQualificationExtension>[0]["registerCommand"]>[1]["handler"];
   let selected = 0;
-  pushQualificationExtension({ on() {}, sendUserMessage() {}, setSessionName: async () => {},
+  pushQualificationExtension({ on() {}, setSessionName: async () => {},
     registerCommand(_name, command) { handler = command.handler; } });
   const running = handler("", { hasUI: true, sessionManager: { getSessionId: () => changed ? "session-after" : "session-before" },
-    isIdle: () => true, abort() {}, shutdown() {}, newSession: async () => ({ cancelled: false }),
+    isIdle: () => true, shutdown() {}, newSession: async () => ({ cancelled: false }),
     ui: { select: async () => { selected++; return undefined; } } });
   try {
     await writeFile(join(root, "command.json"), JSON.stringify(changed === "invalid-command" ? { invalid: true }

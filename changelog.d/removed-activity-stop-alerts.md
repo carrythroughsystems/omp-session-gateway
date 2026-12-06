@@ -1,0 +1,1 @@
+- Send Web Push alerts only when a session needs input, not when it goes idle.

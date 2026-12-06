@@ -25,7 +25,7 @@ The minimum host stays at `18.1.20` with the `v19.4.6` engineering baseline. The
 
 OMP hosts (one running `omp` process per collaboration entry) at `18.2.9` or newer ([PR #12844](https://github.com/can1357/oh-my-pi/pull/12844)) emit optional boolean `busy` (OMP's `session.isStreaming` state): `true` while running a turn, `false` while idle, and unknown when omitted or `null`. OMP `18.1.20`–`18.2.8` hosts appear in the directory with unknown activity; `busy` is not proof of task completion or process exit.
 
-Known `busy` activity appears in browser metadata and drives opt-in activity-stop alerts over Web Push v2 for local subscriptions and Web Push v3 for fleet notifications (where the home gateway sends alerts for selected remote hosts; [Fleet notifications](PROTOCOL.md#fleet-notifications)). Hosts with unknown activity do not trigger stop alerts; see [Activity-stop notifications](ATTENTION_SPEC.md#activity-stop-notifications) for trigger and read-only **View** tap rules (**Control** is writable).
+The card uses `busy` only for its **Working**, **Idle**, or **Activity unknown** label; a retained unreadable poll clears the sample without extending liveness. Background alerts use `inputRequired`, not `busy` ([Notification lifecycle](ATTENTION_SPEC.md#notification-lifecycle)).
 
 ## 1. Operator settings
 

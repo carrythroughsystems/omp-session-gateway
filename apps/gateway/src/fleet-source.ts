@@ -21,7 +21,7 @@ import {
 import { normalizeTailscaleLogin } from "./auth.ts";
 import { ensureRuntimeDirectories, readPrivateTextFile, writePrivateTextFile, type GatewayConfig } from "./config.ts";
 import type { HostPoller } from "./omp-registry.ts";
-import { SessionRegistry, type SessionActivityStopEvent } from "./registry.ts";
+import { SessionRegistry } from "./registry.ts";
 
 const STATE_VERSION = 1;
 const MAX_STATE_BYTES = 32 * 1024;
@@ -94,7 +94,6 @@ function projectSession(session: SessionMetadata): FleetFeedSession {
 }
 
 interface FeedConnection { close(): void }
-interface QueuedEvent { readonly event?: FleetFeedEvent; readonly stop?: SessionActivityStopEvent }
 
 export interface FleetSourceOptions {
   readonly config: GatewayConfig;
@@ -262,14 +261,13 @@ export class FleetSourceService {
     const expiresAt = this.#grants.get(grantId)!.expiresAt;
     this.#connections.get(grantId)?.close();
     const encoder = new TextEncoder();
-    const pending: QueuedEvent[] = [];
+    const pending: (FleetFeedEvent | undefined)[] = [];
     const disposers: (() => void)[] = [];
     let timer: ReturnType<typeof setInterval> | undefined;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     let closed = false;
     let begun = false;
     let waiting = false;
-    let delivering = false;
     let controller: ReadableStreamDefaultController<Uint8Array>;
     const connection: FeedConnection = { close: () => {
       if (closed) return;
@@ -283,33 +281,21 @@ export class FleetSourceService {
     } };
     const authorized = (): boolean => this.#authorized(grant) && stillAuthorized();
     const deliver = (): void => {
-      if (closed || !waiting || delivering) return;
+      if (closed || !waiting) return;
       if (!authorized()) { connection.close(); return; }
-      delivering = true;
+      if (pending.length === 0) return;
+      const next = pending.shift();
+      waiting = false;
       try {
-        while (pending.length > 0) {
-          const next = pending.shift()!;
-          if (next.stop !== undefined) {
-            const current = this.#registry.authorizeLaunch(next.stop.session.instanceId, next.stop.session.generation, "view");
-            if (current.status !== "ok" || !current.session.canView || current.session.busy !== false ||
-                current.session.inputRequired || current.session.ask !== undefined || !this.#registry.isCurrentActivityStop(next.stop)) continue;
-          }
-          // Registry revalidation can sweep records and notify other consumers; authorization is last.
-          if (closed || !authorized()) { connection.close(); return; }
-          waiting = false;
-          try {
-            controller.enqueue(encoder.encode(next.event === undefined ? ": heartbeat\n\n" :
-              `event: ${next.event.type}\ndata: ${JSON.stringify(next.event)}\n\n`));
-          } catch { connection.close(); }
-          return;
-        }
-      } finally { delivering = false; }
+        controller.enqueue(encoder.encode(next === undefined ? ": heartbeat\n\n" :
+          `event: ${next.type}\ndata: ${JSON.stringify(next)}\n\n`));
+      } catch { connection.close(); }
     };
-    const queue = (event?: FleetFeedEvent, stop?: SessionActivityStopEvent): void => {
+    const queue = (event?: FleetFeedEvent): void => {
       if (closed) return;
       if (!authorized() || pending.length >= MAX_FEED_QUEUE) { connection.close(); return; }
       try {
-        pending.push({ ...(event === undefined ? {} : { event: parseFleetFeedEvent(event) }), ...(stop === undefined ? {} : { stop }) });
+        pending.push(event === undefined ? undefined : parseFleetFeedEvent(event));
       } catch { connection.close(); return; }
       deliver();
     };
@@ -323,8 +309,6 @@ export class FleetSourceService {
         else if (event.type === "session_upsert") queue({ version: FLEET_NOTIFICATIONS_VERSION, type: "upsert", session: projectSession(event.session) });
         else queue({ version: FLEET_NOTIFICATIONS_VERSION, type: "remove", instanceId: event.instanceId, generation: event.generation });
       }));
-      if (!closed) retain(this.#registry.subscribeActivityStops(stop => queue({ version: FLEET_NOTIFICATIONS_VERSION, type: "stop",
-        instanceId: stop.session.instanceId, generation: stop.session.generation }, stop)));
     };
     const stream = new ReadableStream<Uint8Array>({
       start: target => {

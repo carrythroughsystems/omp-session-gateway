@@ -31,12 +31,12 @@ How does `apps/web/src/app.ts` order and render the home screen across single-ho
 - Multi-host queue ordering: under **All hosts** across multiple configured sources (`sources.size > 1`), waiting and held rows sort by `observed waiting order` (when this open page first observed each exact request, tie-breaking by configured source order, `instanceId`, and `requestId`).
 - Hero layout: when at least one unheld request is waiting, the oldest becomes the **Up next** hero card, remaining unheld waiting rows appear under **Then**, held rows appear under **On hold · N**, and non-waiting rows appear under **Live sessions · N** (or **Sessions · N** with the incomplete-coverage summary above the queue when scope coverage is incomplete).
 - All-held summary: when every waiting request in view is held, `Needs you` renders `Queue clear · N on hold — handle at desk` (or `N on hold · some hosts unavailable` / `N on hold · checking other hosts` when coverage is incomplete) instead of an **Up next** hero, followed by **On hold · N** and non-waiting rows.
-- Working list (`Sessions`, pill `Live · N` or `Listed · N`, including device-locally hidden rows): on complete host and alert coverage, renders **All clear** (`Nothing needs you.`, plus `Alerts are on for input requests and activity stops.` when alerts cover the view) and **Live sessions** sorted newest-first by `startedAt`.
+- Working list (`Sessions`, pill `Live · N` or `Listed · N`, including device-locally hidden rows): on complete host and alert coverage, renders **All clear** (`Nothing needs you.`, plus `Alerts are on for input requests.` when alerts cover the view) and **Live sessions** sorted newest-first by `startedAt`.
 - Settings hint and incomplete coverage: on a single host or local scope with alerts `idle` or `blocked`, **All clear** adds **Enable alerts to get pinged** or **Alerts blocked · Settings**; incomplete host or alert coverage renders **Host coverage incomplete** (or `Checking host coverage`) and labels the list **Sessions**.
 - Empty state (`Sessions`, no count pill): on complete unfiltered coverage, `#empty-state` renders **No live sessions** (`Start an interactive OMP process.`) with `collab.autoStart` guidance and **New session** (`#empty-new-session`); when filtered to one host or when coverage is incomplete, denied, withdrawn, or expired, `.empty-state-detail` explains why and offers **All hosts** when filtered.
 - Hero actions and **Options** tray: the primary hero button is **Open request** (`canControl: true`) or **View transcript** (`canControl: false`), opening the floating request tray. Every **Up next** hero renders **Options**, opening the **This request** tray (`#tray`) with **Hold for desk** and **View transcript** (full-screen **View** when `canView` is `true`), and any `ask.preview` renders verbatim without uppercasing alongside `N option(s) to pick from` (`ask.optionCount`).
 - Row button structure: only **Then** waiting rows are single whole-row `<button>` elements. Held rows wrap `.held-open` (request tray) and **Requeue** (returns to **Needs you**), and non-waiting rows wrap `.working-row` (read-only **View**) and `.dismiss-session` (device-local **Hide** with 5-second **Undo** and the `N hidden on this device` / **Show all** footer, sending no network request).
-- Freshness and activity: the masthead has no manual refresh control; snapshots, SSE, liveness checks, and bounded retries govern freshness. Known `busy` (`Working` vs `Idle`) is distinct from `Activity unknown` and never implies task completion or process exit.
+- Freshness and activity: the masthead has no manual refresh control; snapshots, SSE, liveness checks, and bounded retries govern freshness. The card alone uses `busy` for `Working` or `Idle`; a missing value or unreadable poll shows `Activity unknown`. The sample never implies task completion or process exit and does not trigger Push.
 
 ## Notification control
 
@@ -69,33 +69,25 @@ When does the gateway send or clear an attention notification, and how is delive
 Answering, removing, expiring, or replacing a request queues an exact `clear` before any replacement `attention` (Push v2 JSON shapes in [Web Push notification envelopes](PROTOCOL.md#web-push-notification-envelopes)):
 
 - Replacement tags: `apps/web/src/service-worker.ts` uses one tag per local session (`omp-attention-<instanceId>`) and `omp-attention-<binding>-<instanceId>` for a remote fleet source, where `<binding>` is the 22-character base64url source binding in [Fleet notifications in Protocol](PROTOCOL.md#fleet-notifications).
-- Notification `data` and badge: the worker updates the app badge and stores minimal notification `data` (`{ version, type: "attention", source?, instanceId, requestId }` for requests or `{ version, type: "activity_stop", source?, instanceId, generation }` for stops, with `source` on Push v3 remote alerts only).
-- Exact-request clear matching: a `clear` closes a displayed notification only when its stored `requestId` matches (waiting out an in-memory 2,000 ms settle window and re-querying if shown within 2,000 ms in the current worker lifetime; notices inherited across a worker restart close immediately), so a delayed clear cannot close a newer request or an activity stop.
+- Notification `data` and badge: the worker stores `{ version, type: "attention", source?, instanceId, requestId }` with `source` on Push v3 remote alerts only. The badge counts known waiting **Control**-capable requests only.
+- Exact-request clear matching: a `clear` closes a displayed notification only when its stored `requestId` matches (waiting out an in-memory 2,000 ms settle window and re-querying if shown within 2,000 ms in the current worker lifetime; notices inherited across a worker restart close immediately), so a delayed clear cannot close a newer request.
+- Replacement and deduplication: a different request on the same tag replaces the older notification silently on Push v2. Push v3 re-alerts if that older request is still displayed. Duplicate request deliveries do not re-alert.
 - Urgency, TTL, and absent `Topic`: pushes use `high` urgency, a 5-minute TTL, and no Web Push `Topic` header; Firebase Cloud Messaging (FCM) treats `Topic` as a collapse key and throttles collapsible messages to 20 per app per device (refilling 1 every 3 minutes), whereas omitting `Topic` avoids that throttle and delivers all unexpired pushes when an offline device reconnects.
 - Per-endpoint 1-second pacing: the gateway sends to each subscription endpoint one push at a time across a shared 8-send concurrency pool (`#withSendSlot`), waiting at least 1 second (`PUSH_ENDPOINT_SPACING_MS = 1_000`) after the previous send to that endpoint settles before acquiring a slot and revalidating live subscription ownership inside the slot.
 - Cross-device Push v2 ordering: pacing one endpoint does not hold shared send slots against other endpoints, except that Push v2 chains sends per `instanceId` across subscribed devices, so a slow endpoint on one device can delay that session's next Push v2 push to another device.
-
-## Activity-stop notifications
-
-Which state transitions produce an `activity_stop` alert, and how does it interact with `attention` and `clear`? OMP hosts at `18.2.9` and above ([PR #12844](https://github.com/can1357/oh-my-pi/pull/12844)) publish optional boolean `busy` from `session.isStreaming` (`true` while a turn runs, `false` when idle, and unknown when `null` or omitted, never proving task completion or process exit); OMP `18.1.20`–`18.2.8` hosts remain visible with unknown activity and never emit stop alerts.
-
-`SessionRegistry` emits an internal activity-stop event (never a browser SSE event) only on a known `true → false` sample for the same continuing `instanceId`, `generation` (OMP's counter that changes when a session is replaced), and immutable `pid`/`sessionId`/`startedAt` identity when neither sample has `inputRequired: true`:
-
-- Non-triggers and uncertainty: ask start or resolution wins when overlapping a sampled stop; initial `false`, repeated `false`, unknown `busy`, generation or identity replacement, disappearance, dead endpoints, TTL expiry, and daemon restart never synthesize a stop, and transient unreadable polls clear `busy` knowledge without extending TTL so recovery at `false` cannot alert.
-- Eligibility and send-time recheck: read-only **View** sessions are eligible (`private` omits `body`; `preview` uses `session` detail; wire shape in [Web Push notification envelopes](PROTOCOL.md#web-push-notification-envelopes)). Subscribing or opening the app never replays past stops, and an in-memory stop marker invalidates queued stops across any activity, uncertainty, ask, or identity change before transmission.
-- Worker activation: handling `activity_stop` requires an active current service worker; because an older Push v2 worker ignoring an unknown type under `userVisibleOnly` can trigger a browser-generic background notice, open or refresh **OMP Sessions** after upgrading the gateway to activate the updated worker.
-- Tag precedence, `clear` isolation, and badge: stops share the session's notification tag, 5-minute TTL, and ordered queue. A displayed valid `attention` suppresses an incoming stop, `attention` replacing a stop sets `renotify: true` (duplicate `requestId` deliveries are skipped, and a newer Push v2 ask sets `renotify: false`), `clear` messages never close a stop, and the badge counts waiting **Control**-capable requests only.
-- Best-effort delivery: brief turns between 10-second polls can be missed, and push services can delay or reorder messages (an ask answered while offline may alert briefly before its `clear`, and a `clear` overtaking its `attention` on Push v2 leaves that alert visible until dismissed or replaced; taps always revalidate live state).
+- Best-effort delivery: requests that open and resolve between polls can be missed, and push services can delay or reorder messages. A request answered while the device was offline may alert briefly before its `clear`; taps always revalidate live state.
 
 ## Notification tap
 
-How does tapping a notification route into **Control** or **View** without exposing a capability? Capabilities never enter push state or payloads, notification `data`, routing URLs, browser history, service-worker messages, browser storage, caches, logs, or diagnostics; `requestId` and `generation` are correlation metadata only, never bearer authorization ([Web Push notification envelopes](PROTOCOL.md#web-push-notification-envelopes)).
+How does tapping a notification open **Control** without exposing a capability? Capabilities never enter push state or payloads, notification `data`, routing URLs, browser history, service-worker messages, browser storage, caches, logs, or diagnostics; `requestId` and `generation` are correlation metadata only, never bearer authorization ([Web Push notification envelopes](PROTOCOL.md#web-push-notification-envelopes)).
 
 - In-page handoff (`routeInPage`): the service worker never navigates an existing window ([ADR-017](DECISIONS.md#adr-017--deliver-actionable-attention-through-metadata-only-web-push), [ADR-018](DECISIONS.md#adr-018--activate-pwa-upgrades-automatically-without-interrupting-live-collaboration)).
 - Window focus and message acceptance: the worker focuses the most recently focused same-origin window client and posts `omp-notification-route` over a `MessageChannel` ([ADR-017](DECISIONS.md#adr-017--deliver-actionable-attention-through-metadata-only-web-push)), waiting up to 3 seconds for `omp-notification-route-accepted` so an open page revalidates fresh metadata in place and keeps an already-open session when its authority matches.
-- Fallback shell route: when no same-origin window is open or accepts within 3 seconds, `clients.openWindow()` opens `/collab/{instanceId}?request={requestId}` (attention) or `/collab/{instanceId}?activity=stopped&generation={generation}` (stop). Both routes reject duplicate, mixed, extra, fragment-bearing, or malformed parameters, and `app.ts` synchronously scrubs the URL to `/` before networking.
+- Fallback shell route: when no same-origin window is open or accepts within 3 seconds, `clients.openWindow()` opens `/collab/{instanceId}?request={requestId}`. The route rejects duplicate, extra, fragment-bearing, or malformed parameters, and `app.ts` synchronously scrubs the URL to `/` before networking.
 - Attention tap (**Control**): loads fresh authenticated metadata and calls `POST /api/v1/sessions/:instanceId/launch` (`mode: "control"`) only when the same `instanceId` has the exact `requestId`, `inputRequired: true`, and `canControl: true`; otherwise keeps the directory with `That notification changed or expired. Choose a current session.` (or keeps an open session and shows `That alert changed or expired.` in its triage bar when that bar is hidden).
-- Activity-stop tap (**View**): loads fresh authenticated metadata and opens read-only **View** only when the same `instanceId` and `generation` remain live with `canView: true`, never upgrading to **Control** even if activity resumed; gone or replaced sessions keep the directory or open session with the same expired/changed notice above.
+- A tap with unrecognized metadata, including an older notification left over from before the update, only focuses the open app or opens the directory; it does not hand off a route.
+- The updated worker closes pre-upgrade stop notices on the next push for that session and whenever the open app reconciles notifications.
+- If the previous worker opens a retired stop route during the upgrade, the gateway serves the directory with the expired notice and never launches a session.
 
 ## Fleet notifications
 
@@ -121,17 +113,17 @@ The section summary reads `All selected hosts covered` when every selected sourc
 
 ### Alert content
 
-Fleet pushes (`version: 3`) reuse the Push v2 titles (`OMP session needs attention` and `OMP session activity stopped`):
+Fleet alerts (`version: 3`) use the same fixed title as Push v2: `OMP session needs attention`.
 
 - Detail levels: `private` omits `body`. At `session` and `preview` (`preview` behaves as `session` for every fleet alert), a remote source alert shows `<configured host label> · <6-char instanceId suffix>` — never a session title, working directory, or preview — and a local alert prefixes `fleet.label` before local `session` detail.
-- Tags and re-alerting: remote alerts use tag `omp-attention-<binding>-<instanceId>`, while coordinator-local sessions keep `omp-attention-<instanceId>` so Push v2 and Push v3 alerts for the same local session replace rather than duplicate each other. A new ask replacing a stop or an older ask whose clear has not arrived sets `renotify: true`; duplicate deliveries do not re-alert.
+- Tags and re-alerting: remote alerts use tag `omp-attention-<binding>-<instanceId>`, while coordinator-local sessions keep `omp-attention-<instanceId>` so Push v2 and Push v3 alerts for the same local session replace rather than duplicate each other. A new ask replacing an older displayed ask sets `renotify: true`; duplicate deliveries do not re-alert.
 
 ### Ordering and restart
 
 Ordering and restart reconciliation span the service worker (`packages/protocol/src/fleet-ordering.ts`, `apps/web/src/fleet-worker-store.ts`), coordinator (`apps/gateway/src/fleet-coordinator.ts`), and open page:
 
 - Durable worker reducer (`omp-notification-ordering` in IndexedDB): cleared request tombstones persist for 30 minutes (`FLEET_TOMBSTONE_RETENTION_MS`, up to 2,048 entries per map) across worker restarts and reordered pushes.
-- Sequence, stop, and badge precedence: within the current epoch, `attention` and `activity_stop` pushes with `seq.n` at or below the session's mark are ignored while `clear` pushes apply; stops never replace a displayed valid `attention`; and older pushed badges never overwrite newer ones (a badge set on app open holds until the next push).
+- Sequence and badge precedence: within the current epoch, `attention` pushes with `seq.n` at or below the session's mark do not replace the notification while exact `clear` pushes still apply. Older pushed badges never overwrite newer ones (a badge set on app open holds until the next push).
 - Coordinator observation order: waiting requests across hosts are ordered by first observation at the coordinator, never by source host clocks.
 - Coordinator restart clears: after startup (once local discovery and selected sources report, or after 30 seconds), the coordinator compares persisted per-recipient `outstanding` requests against live state and queues exact `clear` pushes for answered requests and for revoked, removed, or deselected sources.
 - Local vs remote requests on home-gateway restart: because `SessionRegistry` is memory-only and OMP publishes boolean `inputRequired` without a durable request ID, a home-gateway restart mints a fresh `requestId` for each unanswered local ask, queuing an exact `clear` for the old ID and one replacement `attention` without concurrent duplicates or later re-alerts. Unanswered requests on remote sources keep their `requestId` and are not re-sent when only the home gateway restarts.
@@ -177,8 +169,7 @@ Notification permission must be granted before admission. During the negative ph
 - [x] Closed WebAPK task: Private, Session, and Preview delivery with exactly one owned notification.
 - [x] Lock-screen UI matches the selected detail and does not contain ask/prompt/answer canaries.
 - [x] Attention tap: scrubbed route, current request/generation validation, writable Control.
-- [x] Known busy across two polls → idle: stop notification tap is read-only View.
-- [x] Same instance N → N+1: old stop tap is scrubbed/expired with zero launch requests.
+- [ ] Same instance N → N+1: replayed attention tap scrubs the route and expires with zero launches.
 - [x] Authoritative clear removes the exact ask; a fresh request remains visible across repeated current samples.
 - [x] Force-stop observed variant plus a fresh post-relaunch delivery.
 - [x] Permission-denied suppression and a fresh delivery after restoration.
@@ -189,9 +180,9 @@ Notification permission must be granted before admission. During the negative ph
 - [x] Original subscription/detail/permission, radios, battery/Doze, task, and display/keyguard
   state restored; owned fixture stopped. No screenshots, notification content, or XML persisted.
 
-Every stable release from v0.6.0 onward passed the twelve checks above through its `androidPush` lane (failed earlier attempts are recorded in the [release ledger](RELEASE_STATUS.md)); see [Current claim](COMPATIBILITY.md#current-claim) for the latest release and its qualified device and browser versions.
+Stable releases v0.6.0 through v0.13.0 passed the checked items above through their `androidPush` lane. Those releases tested the old notification type for the stale-generation tap, not the replayed attention above. See the [release ledger](RELEASE_STATUS.md) for exact campaign evidence and [Current claim](COMPATIBILITY.md#current-claim) for the latest qualified device and browser versions.
 
-The lane's detail, attention-tap, activity-stop, stale-generation, clear, force-stop, permission, lock/resume, network, Doze, forbidden-sink, and restoration phases map to these checks, recording delivery, tap/clear behavior, observed force-stop/Doze variants, ten detectable clean sinks, and restored device/browser/fixture state without guaranteeing background delivery.
+The lane's detail, attention-tap, stale-generation, clear, force-stop, permission, lock/resume, network, Doze, forbidden-sink, and restoration phases map to these checks, recording delivery, tap/clear behavior, observed force-stop/Doze variants, ten detectable clean sinks, and restored device/browser/fixture state without guaranteeing background delivery.
 
 <a id="specialized-triage-and-delayed-tap-acceptance--qualification-pending"></a>
 ### Specialized triage and delayed-tap acceptance

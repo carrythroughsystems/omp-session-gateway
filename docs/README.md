@@ -24,7 +24,7 @@ Use this index to find the right guide, contract, or runbook for OMP Session Gat
 - [Architecture](ARCHITECTURE.md) — learn how the daemon, OMP discovery poller, multi-host and alert coordinators, **OMP Sessions** web app, and installer fit together
 - [Protocol contracts](PROTOCOL.md) — look up OMP local discovery queries and the browser HTTP, Server-Sent Events (SSE), cross-origin, remote-alert, and session-creation wire contracts
 - [Mainline OMP integration](OMP_INTEGRATION.md) — check what the gateway reads from stock OMP (`>= 18.1.20`), discovery directory rules, and how OMP runs or starts inside Tern
-- [Attention specification](ATTENTION_SPEC.md) — look up **Needs you** queue rules, activity-stop alert conditions, and push notification state machines
+- [Attention specification](ATTENTION_SPEC.md) — look up **Needs you** queue rules, when requests alert, and how taps and clears work
 - [Brand and UI specification](BRANDING.md) — apply the project's Signal UI design system, state colors, typography, floating trays, and editorial copy rules
 - [Test plan](TEST_PLAN.md) — map each behavior to its unit, integration, browser, or secret-leak test suite and see how to run it
 - [Upstream strategy](UPSTREAM_STRATEGY.md) — see how the project tracks and reviews new stock OMP releases

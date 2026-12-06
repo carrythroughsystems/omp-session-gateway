@@ -11,6 +11,7 @@ import {
   type ClientConfigResponse,
   type LaunchMode,
   type SessionEvent,
+  isRetiredStopRoute,
   parseJsonFrame,
   parseLaunchRequest,
   parseNotificationRoute,
@@ -280,9 +281,9 @@ export function createHttpHandler(options: {
     url: URL,
     admittedOrigin: string | undefined,
     preflight: PreflightDecision | undefined,
+    requestBootstrap: boolean,
   ): Promise<Response> => {
     const clientRoute = request.method === "GET" && url.pathname === "/client/";
-    const requestBootstrap = request.method === "GET" && parseNotificationRoute(url) !== undefined;
     const updateBootstrap = request.method === "GET" && url.pathname === "/update/";
     const origin = request.headers.get("Origin");
     const sourceRoute = url.pathname === "/api/v1/notification-feed" ||
@@ -635,16 +636,18 @@ export function createHttpHandler(options: {
         noStore: true,
       });
     }
+    const get = request.method === "GET";
+    const requestBootstrap = get && url.search !== "" &&
+      (parseNotificationRoute(url) !== undefined || isRetiredStopRoute(url));
     try {
       admittedOrigin = corsAdmission(request, config, url);
       preflight = request.method === "OPTIONS" ? preflightDecision(request, config, url) : undefined;
-      response = await route(request, peer, url, admittedOrigin, preflight);
+      response = await route(request, peer, url, admittedOrigin, preflight, requestBootstrap);
     } catch {
       logger.event("error", "http.request_failed");
       response = problem(500, "internal_error", "Internal server error");
     }
-    const bootstrap = request.method === "GET" &&
-      (url.pathname === "/client/" || url.pathname === "/update/" || parseNotificationRoute(url) !== undefined);
+    const bootstrap = requestBootstrap || get && (url.pathname === "/client/" || url.pathname === "/update/");
     return finalizeHttpResponse(response, config, {
       document: response.status < 400 &&
         (staticAssets.isDocumentRevalidation(response) || response.headers.get("Content-Type")?.startsWith("text/html") === true),

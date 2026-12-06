@@ -11,7 +11,7 @@ import { QualificationFailure, normalizeQualificationFailures, privateQualificat
 import { AndroidBrowserCleanupError } from "./android-device.ts";
 import { pushBrowserCleanupFailure } from "./android-push-runtime.ts";
 const event = (index: number, name: string, fields: Record<string, number | boolean>) => ({ timestamp: "2026-01-01T00:00:00.000Z", level: "info" as const, event: name, request_alias: 1, ...fields, index });
-const flags = { request_alias: 1, attention: true, clear: false, activity_stop: false, subscription_replay: false };
+const flags = { request_alias: 1, attention: true, clear: false, subscription_replay: false };
 const send = [event(1, "push.queue_accepted", { sequence: 1, ...flags }), event(2, "push.send_started", { sequence: 1, ...flags, subscriptions: 1 }),
   event(3, "push.send_failed", { sequence: 1, elapsed_ms: 1, status: 503 })];
 

@@ -3,12 +3,12 @@ import type { AndroidAdbCommand } from "./android-device.ts";
 import type { SessionMetadata } from "../packages/protocol/src/types.ts";
 
 export function trackUnchangedNotificationPost(posts: Map<string, { key: string; postedAt: number }>,
-  session: Pick<SessionMetadata, "generation" | "inputRequired" | "ask">, kind: "attention" | "activity_stop",
+  session: Pick<SessionMetadata, "generation" | "inputRequired" | "ask">,
   record: { key: string; postedAt: number }): void {
   // After resolution, the OS can still display the old request while its clear is in flight.
   // Different cleared requests are not one unchanged "no request" state.
-  if (kind === "attention" && (!session.inputRequired || session.ask === undefined)) return;
-  const state = `${session.generation}:${kind}:${session.ask?.requestId ?? "none"}`;
+  if (!session.inputRequired || session.ask === undefined) return;
+  const state = `${session.generation}:${session.ask.requestId}`;
   const prior = posts.get(state);
   if (prior !== undefined && (prior.key !== record.key || prior.postedAt !== record.postedAt)) throw new Error("owned notification was posted again for unchanged authoritative state");
   if (prior === undefined) posts.set(state, { key: record.key, postedAt: record.postedAt });

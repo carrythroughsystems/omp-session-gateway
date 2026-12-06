@@ -44,10 +44,10 @@ function pushMilliseconds(value: number): number {
   return elapsed;
 }
 
-async function checkedDelivery(runtime: AndroidPushRuntime, session: SessionMetadata, kind: "attention" | "activity_stop",
+async function checkedDelivery(runtime: AndroidPushRuntime, session: SessionMetadata,
   detail: PushDetailLevel, privacyFailed: () => never): Promise<NotificationObservation> {
   await runtime.assertNotificationOwnership();
-  const observed = await runtime.observe(session, kind, detail);
+  const observed = await runtime.observe(session, detail);
   if (observed.count > 1 || observed.forbiddenFound || observed.count === 1 && (!observed.titleMatches || !observed.bodyMatches)) privacyFailed();
   return observed;
 }
@@ -63,7 +63,7 @@ function lateDeliveryObserver(observe: () => Promise<NotificationObservation>, n
 
 /** A fresh ask is issued only after a typed service failure and an authoritative old-ask clear. */
 export async function waitForPushDelivery(options: {
-  runtime: AndroidPushRuntime; session: SessionMetadata; detail: PushDetailLevel; kind: "attention" | "activity_stop";
+  runtime: AndroidPushRuntime; session: SessionMetadata; detail: PushDetailLevel;
   phase: AndroidPushPhase; timeout: number; metrics: PushDeliveryMetrics; window?: QualificationLogWindow;
   rearm?: (old: SessionMetadata, late: () => Promise<void>) => Promise<{ session: SessionMetadata; window?: QualificationLogWindow }>;
   execution?: PushExecution;
@@ -92,7 +92,7 @@ export async function waitForPushDelivery(options: {
     if (controllerDeadline) throw new QualificationFailure({ ...common, reason: "deadline_exceeded", class: "harness" }, errorOptions);
     throw new QualificationFailure({ ...common, reason: "delivery_timeout", class: "harness" }, errorOptions);
   };
-  const checked = (target: SessionMetadata) => checkedDelivery(runtime, target, options.kind, options.detail, () => fail("privacy_failed", 0));
+  const checked = (target: SessionMetadata) => checkedDelivery(runtime, target, options.detail, () => fail("privacy_failed", 0));
   const timing = metrics.deliveryTimings.length;
   if (timing >= 128) fail("invalid_evidence", 0);
   metrics.deliveryTimings.push(0, 0);
@@ -146,7 +146,7 @@ export async function waitForPushDelivery(options: {
     metrics.sendCount += telemetry?.sends ?? 0;
     metrics.ackCount += telemetry?.acknowledgements ?? 0;
     if (delivered) {
-      if (options.kind === "attention" && metrics.deliveryRearmCount > 0) {
+      if (metrics.deliveryRearmCount > 0) {
         let matches = false;
         try { matches = await runtime.deliveryRequestMatches?.(session) ?? false; }
         catch (error) { rethrowPushSafetyFailure(error); if (exhausted()) requireTime(error); throw error; }
@@ -247,11 +247,11 @@ export interface AndroidPushRuntime {
   closePwa(): Promise<void>;
   openPwa(): Promise<void>;
   lock(): Promise<void>;
-  observe(session: SessionMetadata, kind: "attention" | "activity_stop", detail: PushDetailLevel): Promise<NotificationObservation>;
+  observe(session: SessionMetadata, detail: PushDetailLevel): Promise<NotificationObservation>;
   /** Both the OS and worker have no notification on this session's tag, regardless of request. */
   notificationCleared(session: SessionMetadata): Promise<boolean>;
   presentation(session: SessionMetadata, detail: PushDetailLevel): Promise<boolean>;
-  tap(session: SessionMetadata, kind: "attention" | "activity_stop", stale: boolean): Promise<PushTapObservation>;
+  tap(session: SessionMetadata, stale: boolean): Promise<PushTapObservation>;
   /** Reads the installed app's directory, after performing `action` when one is given. */
   triage(action?: TriageAction): Promise<TriageObservation>;
   /**
@@ -285,7 +285,7 @@ export interface AndroidPushRuntime {
  */
 const PUSH_RECOVERY_MS = 160_000;
 const LEGACY_PUSH_HEAD_PHASES = ["private_verified", "session_verified", "preview_verified", "attention_tap_verified",
-  "activity_stop_verified", "stale_generation_verified", "clear_verified", "triage_verified", "stale_taps_verified"] as const;
+  "stale_generation_verified", "clear_verified", "triage_verified", "stale_taps_verified"] as const;
 const LEGACY_PUSH_TAIL_PHASES = ["force_stop_verified", "permission_verified", "lock_resume_verified",
   "network_verified", "doze_verified", "forbidden_sinks_verified"] as const;
 /** Diagnosis only: how long a missed delivery keeps being sampled before cleanup answers its ask. */
@@ -325,7 +325,7 @@ const RESULT_FIELDS: Partial<Record<AndroidPushPhase, readonly string[]>> = {
   private_verified: ["delivered", "locked", "singleNotification", "detailMatched", "elapsedMs"],
   session_verified: ["delivered", "locked", "singleNotification", "detailMatched", "elapsedMs"],
   preview_verified: ["delivered", "locked", "singleNotification", "detailMatched", "elapsedMs"],
-  attention_tap_verified: ["control", "revalidated", "scrubbed"], activity_stop_verified: ["knownBusyPolls", "viewOnly"],
+  attention_tap_verified: ["control", "revalidated", "scrubbed"],
   stale_generation_verified: ["sameInstance", "generationIncrement", "launches", "scrubbed"],
   clear_verified: ["authoritativeClear", "freshRequestRetained"],
   triage_verified: ["fifo", "holdAdvanced", "heldNotificationClosed", "pendingRetained", "requeued", "allHeld", "staleHoldReleased",
@@ -605,14 +605,14 @@ export async function runAndroidPushReadiness(input: LaneInput): Promise<Record<
         elapsedMs: pushMilliseconds(runtime.now() - deliveryStarted), observations: { subscriptionCount, sendCount: 0, ackCount: 0 } });
       deliveryStarted = runtime.now();
       budgetStart = deliveryStarted;
-      sampleLate = lateDeliveryObserver(() => checkedDelivery(runtime, published, "attention", "private", () => {
+      sampleLate = lateDeliveryObserver(() => checkedDelivery(runtime, published, "private", () => {
         throw new QualificationFailure({ id: nextFailureId(), lane: "rigReadiness", step: "pixel_push",
           class: "product", reason: "assertion_failed", operation: "read_only", elapsedMs: 0, observations: {} });
       }), runtime.now, deliveryStarted, metrics);
       await runtime.fixture("ask", progress.epoch, "primary", published); requireBudget();
       const session = await waitSnapshot(session => session.inputRequired);
       const remaining = PUSH_RECOVERY_MS - (runtime.now() - deliveryStarted);
-      await waitForPushDelivery({ runtime, session, detail: "private", kind: "attention", phase: "private_verified",
+      await waitForPushDelivery({ runtime, session, detail: "private", phase: "private_verified",
         timeout: Math.max(0, remaining), metrics, window, nextFailureId, onTimeout: sample => { sampleLate = sample; },
         ...(input.execution === undefined ? {} : { execution: input.execution }) });
       requireBudget();
@@ -639,7 +639,7 @@ export async function runAndroidPushReadiness(input: LaneInput): Promise<Record<
       await runtime.fixture("answer", progress.epoch); requireBudget();
       const settled = await waitSnapshot(session => !session.inputRequired);
       while (true) {
-        const observed = await runtime.observe(settled, "attention", "private");
+        const observed = await runtime.observe(settled, "private");
         requireBudget();
         if (observed.count === 0 && await runtime.notificationCleared(settled)) break;
         await runtime.pause(500);
@@ -827,28 +827,36 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
       }, timeout, start);
       metrics.clearMs = pushMilliseconds(metrics.clearMs + runtime.now() - start);
     };
-    const delivered = async (session: SessionMetadata, kind: "attention" | "activity_stop" = "attention", detail: PushDetailLevel = "session", timeout = 60_000) => {
+    // Re-present a notification whose original clear already ran, then tap it on the lock screen.
+    const staleTap = async (session: SessionMetadata, cause: string) => {
+      await runtime.replay(session);
+      const tapped = await runtime.tap(session, true);
+      if (tapped.launches !== 0 || !tapped.scrubbedBeforeNetwork || !tapped.expired || tapped.writable || tapped.readOnly) {
+        throw assertion(`Android Push ${cause} request tap did not fail closed`);
+      }
+    };
+    const delivered = async (session: SessionMetadata, detail: PushDetailLevel = "session") => {
       // Caller-issued/overlapping asks have no unique send window and cannot authorize re-arm.
-      await waitForPushDelivery({ runtime, session, kind, detail, timeout, phase: activePhase, metrics, nextFailureId,
+      await waitForPushDelivery({ runtime, session, detail, timeout: 60_000, phase: activePhase, metrics, nextFailureId,
         onTimeout: sample => { lateDelivery = sample; },
         ...(input.execution === undefined ? {} : { execution: input.execution }) });
     };
-    const delivery = async (detail: PushDetailLevel, kind: "attention" | "activity_stop" = "attention", arm = true, timeout = 60_000, existingWindow?: QualificationLogWindow) => {
+    const delivery = async (detail: PushDetailLevel, arm = true, timeout = 60_000, existingWindow?: QualificationLogWindow) => {
       if (arm) { await runtime.detail(detail); await runtime.closePwa(); await runtime.lock(); }
       const window = arm ? await runtime.beginDeliveryTelemetry?.(activePhase) : existingWindow;
       const owner = await runtime.snapshot(progress.epoch);
-      lateDelivery = owner === undefined ? undefined : lateDeliveryObserver(() => checkedDelivery(runtime, owner, kind, detail, () => {
+      lateDelivery = owner === undefined ? undefined : lateDeliveryObserver(() => checkedDelivery(runtime, owner, detail, () => {
         throw new QualificationFailure({ id: nextFailureId(), lane: "androidPush", step: activePhase,
           class: "product", reason: "privacy_failed", operation: "read_only", elapsedMs: phaseElapsed(), observations: {} });
       }), runtime.now, runtime.now(), metrics);
       if (arm) await fixture("ask");
-      const session = await snapshot(s => kind === "attention" ? s.inputRequired : s.busy === false);
-      if (kind === "attention") armedAsks.set("primary", { session });
+      const session = await snapshot(s => s.inputRequired);
+      armedAsks.set("primary", { session });
       const start = runtime.now();
-      const observed = await waitForPushDelivery({ runtime, session, kind, detail, timeout, phase: activePhase, metrics, nextFailureId,
+      const observed = await waitForPushDelivery({ runtime, session, detail, timeout, phase: activePhase, metrics, nextFailureId,
         onTimeout: sample => { lateDelivery = sample; },
         ...(window === undefined ? {} : { window }), ...(input.execution === undefined ? {} : { execution: input.execution }),
-        ...((arm || existingWindow !== undefined) && kind === "attention" ? { rearm: async (old: SessionMetadata, late: () => Promise<void>) => {
+        ...(arm || existingWindow !== undefined ? { rearm: async (old: SessionMetadata, late: () => Promise<void>) => {
           const clearing = runtime.now();
           await fixture("answer");
           const settled = await wait("authoritative clear before re-arm", async () => {
@@ -861,7 +869,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
           lateDelivery = undefined;
           metrics.clearMs = pushMilliseconds(metrics.clearMs + runtime.now() - clearing);
           const nextWindow = await runtime.beginDeliveryTelemetry?.(activePhase);
-          lateDelivery = lateDeliveryObserver(() => checkedDelivery(runtime, settled, "attention", detail, () => {
+          lateDelivery = lateDeliveryObserver(() => checkedDelivery(runtime, settled, detail, () => {
             throw new QualificationFailure({ id: nextFailureId(), lane: "androidPush", step: activePhase,
               class: "product", reason: "privacy_failed", operation: "read_only", elapsedMs: phaseElapsed(), observations: {} });
           }), runtime.now, runtime.now(), metrics);
@@ -899,33 +907,28 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
           await runtime.doze(false);
           if (!await runtime.network("wifi")) throw new Error("Android Push overlap recovery needs the Wi-Fi tailnet path");
           await runtime.permission("granted");
-          await fixture("release");
-          // Settle every owned ask and let its authoritative clear land, then dismiss what remains: an
-          // activity-stop notice has no clear, so waiting for its tag to empty never ends.
+          // Settle every owned ask and let its authoritative clear land before dismissing notices.
           for (const role of ["primary", "secondary"] as const) {
             const clearing = runtime.now();
             const host = await runtime.snapshot(progress.epoch, role);
             const armed = armedAsks.get(role);
-            const needsClear = host?.inputRequired === true || armed !== undefined;
+            if (!host?.inputRequired && armed === undefined) continue;
             const invalidClear = (clearError?: unknown): never => { throw new QualificationFailure({
               id: nextFailureId(), lane: "androidPush", step: activePhase, class: "harness", reason: "invalid_evidence",
               operation: "read_only", elapsedMs: phaseElapsed(), observations: {} },
               { cause: clearError === undefined ? error : new AggregateError([error, clearError], "Push overlap and clear failed") }); };
-            if (host === undefined && !needsClear) continue;
-            if (needsClear && (armed?.session.qualificationPushAlias === undefined ||
+            if (armed?.session.qualificationPushAlias === undefined ||
               host !== undefined && (host.instanceId !== armed.session.instanceId || host.generation !== armed.session.generation ||
               host.inputRequired && (host.ask?.requestId !== armed.session.ask?.requestId ||
-                host.qualificationPushAlias !== armed.session.qualificationPushAlias)))) invalidClear();
+                host.qualificationPushAlias !== armed.session.qualificationPushAlias))) return invalidClear();
             if (host?.inputRequired) await fixture("answer", role);
-            if (needsClear && armed?.clearWindow === undefined) invalidClear();
+            if (armed.clearWindow === undefined) invalidClear();
             try {
               await wait("authoritative clear", async () => {
                 const settled = await runtime.snapshot(progress.epoch, role);
-                if (settled === undefined && armed === undefined ||
-                  settled !== undefined && (settled.inputRequired || settled.busy !== false)) return undefined;
-                if (needsClear && !await proveAskClear(role)) return undefined;
-                const observation = await runtime.observe(settled ?? armed!.session, "attention", "private");
-                return observation.count === 0 || !observation.titleMatches ? true : undefined;
+                if (settled?.inputRequired || !await proveAskClear(role)) return undefined;
+                const observation = await runtime.observe(settled ?? armed.session, "private");
+                return observation.count === 0 ? true : undefined;
               }, PUSH_RECOVERY_MS, clearing);
             } catch (clearError) {
               if (!pushBudgetExpired(runtime, input.execution) && clearError instanceof QualificationFailure &&
@@ -944,7 +947,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
       await save();
       if (progress.browser.permission !== "granted") throw new Error("grant origin notification permission before Android Push qualification");
       await fixture("start");
-      const published = await snapshot(s => s.canView && s.canControl && s.busy === false);
+      const published = await snapshot(s => s.canView && s.canControl);
       progress.notificationTopicDigest = notificationTopicDigest(`omp-attention-${published.instanceId}`);
       await save();
       await runtime.detail("private");
@@ -954,7 +957,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
           const observed = await delivery(level);
           if (!await runtime.presentation(observed.session, level)) throw assertion("Android Push lock-screen presentation did not match selected detail");
           await runtime.pause(21_000);
-          const duplicate = await runtime.observe(observed.session, "attention", level);
+          const duplicate = await runtime.observe(observed.session, level);
           if (duplicate.count !== 1 || !duplicate.titleMatches || !duplicate.bodyMatches || duplicate.forbiddenFound) throw assertion("Android Push repeated delivery changed presentation");
           await clear();
           await finish(`${level}_verified`, { delivered: true, locked: true, singleNotification: true, detailMatched: true, elapsedMs: observed.milliseconds });
@@ -962,7 +965,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
       }
       await attempt("attention_tap_verified", async () => {
         const attention = await delivery("session");
-        const tapped = await runtime.tap(attention.session, "attention", false);
+        const tapped = await runtime.tap(attention.session, false);
         if (tapped.launches !== 1 || tapped.successful !== 1 || !tapped.currentGeneration || !tapped.currentRequest || !tapped.scrubbedBeforeNetwork || !tapped.writable) {
           throw assertion("Android Push attention tap did not revalidate into Control");
         }
@@ -970,46 +973,28 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         await runtime.answer(); await proveAskClear("primary"); await snapshot(s => !s.inputRequired); await clear();
         await finish("attention_tap_verified", { control: true, revalidated: true, scrubbed: true });
       });
-      const stop = async () => {
-        await runtime.detail("session");
-        await fixture("busy");
-        const busy = await snapshot(s => s.busy === true);
-        await runtime.closePwa();
-        await runtime.pause(21_000);
-        await wait("second known-busy poll", async () => {
-          const continued = await runtime.snapshot(progress.epoch);
-          if (continued?.busy !== true || continued.generation !== busy.generation) throw assertion("Android Push busy changed before a second poll");
-          return continued.lastSeenAt !== busy.lastSeenAt ? true : undefined;
-        }, 90_000);
-        await fixture("release");
-        return delivery("session", "activity_stop", false);
-      };
-      await attempt("activity_stop_verified", async () => {
-        const stopped = await stop();
-        const stopTap = await runtime.tap(stopped.session, "activity_stop", false);
-        if (stopTap.launches !== 1 || stopTap.successful !== 1 || !stopTap.currentGeneration || !stopTap.scrubbedBeforeNetwork || !stopTap.readOnly || stopTap.writable) throw assertion("Android Push stop tap did not open View only");
-        await finish("activity_stop_verified", { knownBusyPolls: 2, viewOnly: true });
-      });
       await attempt("stale_generation_verified", async () => {
-        const old = await stop(); await fixture("replace");
+        const old = await delivery("session");
+        await clear();
+        armedAsks.delete("primary");
+        await fixture("replace");
         const replacement = await snapshot(s => s.generation === old.session.generation + 1);
         if (replacement.instanceId !== old.session.instanceId) throw assertion("Android Push replacement changed instance");
-        const stale = await runtime.tap(old.session, "activity_stop", true);
-        if (stale.launches !== 0 || !stale.scrubbedBeforeNetwork || !stale.expired || stale.writable || stale.readOnly) throw assertion("Android Push stale tap did not fail closed");
+        await staleTap(old.session, "replaced-generation");
         await finish("stale_generation_verified", { sameInstance: true, generationIncrement: 1, launches: 0, scrubbed: true });
       });
       await attempt("clear_verified", async () => {
         await delivery("private"); await clear();
         const rearmed = await delivery("private");
         await runtime.pause(21_000);
-        if ((await runtime.observe(rearmed.session, "attention", "private")).count !== 1) throw assertion("Android Push fresh request did not remain visible");
+        if ((await runtime.observe(rearmed.session, "private")).count !== 1) throw assertion("Android Push fresh request did not remain visible");
         await clear();
         await finish("clear_verified", { authoritativeClear: true, freshRequestRetained: true });
       });
       // Both checks below need the second owned host, and a re-armed attempt starts from settled asks.
       const prepareSecondary = async () => {
         if (await runtime.snapshot(progress.epoch, "secondary") === undefined) await fixture("start", "secondary");
-        const host = await snapshot(s => s.canView && s.canControl && s.busy === false, "secondary");
+        const host = await snapshot(s => s.canView && s.canControl, "secondary");
         progress.secondaryNotificationTopicDigest = notificationTopicDigest(`omp-attention-${host.instanceId}`);
         await save();
         for (const role of ["primary", "secondary"] as const) {
@@ -1048,8 +1033,8 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         view = await runtime.triage({ kind: "hold", instanceId: first.instanceId });
         if (!same(view.waiting, [second.instanceId]) || !same(view.held, [first.instanceId]) || view.pending !== 2 || view.heldCount !== 1 || view.mutations !== 0) throw assertion("Android Push Hold did not advance the queue on this device alone");
         if (!await pending()) throw assertion("Android Push Hold changed the authoritative asks");
-        await wait("held notification close", async () => (await runtime.observe(first, "attention", "session")).count === 0 ? true : undefined, 15_000);
-        if ((await runtime.observe(second, "attention", "session")).count !== 1) throw assertion("Android Push Hold closed another ask's notification");
+        await wait("held notification close", async () => (await runtime.observe(first, "session")).count === 0 ? true : undefined, 15_000);
+        if ((await runtime.observe(second, "session")).count !== 1) throw assertion("Android Push Hold closed another ask's notification");
         view = await runtime.triage({ kind: "requeue", instanceId: first.instanceId });
         if (!same(view.waiting, [first.instanceId, second.instanceId]) || view.held.length !== 0 || view.mutations !== 0) throw assertion("Android Push requeue did not restore arrival order");
         view = await runtime.triage({ kind: "hold", instanceId: first.instanceId });
@@ -1087,12 +1072,6 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
       });
       await attempt("stale_taps_verified", async () => {
         await prepareSecondary();
-        // Each delayed tap re-presents a notification whose clear already ran, then taps it on the lock screen.
-        const staleTap = async (stale: SessionMetadata, cause: string) => {
-          await runtime.replay(stale);
-          const tapped = await runtime.tap(stale, "attention", true);
-          if (tapped.launches !== 0 || !tapped.scrubbedBeforeNetwork || !tapped.expired || tapped.writable || tapped.readOnly) throw assertion(`Android Push ${cause} request tap did not fail closed`);
-        };
         const resolved = await delivery("session"); await clear();
         await staleTap(resolved.session, "resolved");
         // Launching the app re-saves its subscription, and the gateway then re-sends every current ask,
@@ -1120,7 +1099,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         await fixture("stop", "secondary");
         await wait("secondary unpublication", async () => await runtime.snapshot(progress.epoch, "secondary") === undefined ? true : undefined, 45_000);
         // Removing a host with an open ask sends its clear; one landing after the replay would close it.
-        await wait("secondary removal clear", async () => (await runtime.observe(expiring, "attention", "private")).count === 0 ? true : undefined, 60_000);
+        await wait("secondary removal clear", async () => (await runtime.observe(expiring, "private")).count === 0 ? true : undefined, 60_000);
         await proveAskClear("secondary");
         await staleTap(expiring, "expired-host");
         await finish("stale_taps_verified", { resolved: true, rearmed: true, replaced: true, expired: true, launches: 0, scrubbed: true, replayed: true });
@@ -1132,7 +1111,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         const forced = await snapshot(s => s.inputRequired);
         let whileStopped = false;
         for (let elapsed = 0; elapsed < 30_000; elapsed += 500) {
-          const observation = await runtime.observe(forced, "attention", "private");
+          const observation = await runtime.observe(forced, "private");
           if (observation.count > 1 || observation.forbiddenFound || (observation.count === 1 && (!observation.titleMatches || !observation.bodyMatches))) throw assertion("Android Push force-stop privacy failure");
           requireExecution();
           whileStopped ||= observation.count === 1; await runtime.pause(500);
@@ -1144,7 +1123,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         await runtime.permission("denied"); await runtime.closePwa(); await fixture("ask");
         const denied = await snapshot(s => s.inputRequired);
         for (let elapsed = 0; elapsed < 30_000; elapsed += 500) {
-          if ((await runtime.observe(denied, "attention", "private")).count !== 0) throw assertion("Android Push permission revocation did not suppress notification");
+          if ((await runtime.observe(denied, "private")).count !== 0) throw assertion("Android Push permission revocation did not suppress notification");
           requireExecution();
           await runtime.pause(500);
         }
@@ -1152,7 +1131,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         await runtime.permission("granted");
         // Permission restoration reopens the app and reconciles its subscription:
         // the first background delivery is recovery, not steady state.
-        await delivery("private", "attention", true, PUSH_RECOVERY_MS); await clear();
+        await delivery("private", true, PUSH_RECOVERY_MS); await clear();
         await finish("permission_verified", { suppressed: true, freshDelivery: true });
       });
       await attempt("lock_resume_verified", async () => {
@@ -1164,10 +1143,10 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         if (!await runtime.network("wifi")) throw new Error("Android Push Wi-Fi tailnet path unavailable");
         // The 2026-11-06 Airplane recovery stalled the VPN's Wi-Fi push socket for 11.5 minutes.
         await runtime.pushTransport?.({ wifi: true, mobile: true });
-        await delivery("private", "attention", true, PUSH_RECOVERY_MS); await clear(PUSH_RECOVERY_MS);
+        await delivery("private", true, PUSH_RECOVERY_MS); await clear(PUSH_RECOVERY_MS);
         const cellular = await runtime.network("cellular");
         if (cellular) {
-          await delivery("private", "attention", true, PUSH_RECOVERY_MS); await clear(PUSH_RECOVERY_MS);
+          await delivery("private", true, PUSH_RECOVERY_MS); await clear(PUSH_RECOVERY_MS);
         }
         // Missing cellular service blocks that sub-phase, not the independent offline/recovery proof.
         if (!await runtime.network("airplane")) throw new Error("Android Push Airplane state unavailable");
@@ -1175,7 +1154,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         await fixture("ask");
         const offline = await snapshot(s => s.inputRequired);
         for (let elapsed = 0; elapsed < 30_000; elapsed += 500) {
-          if ((await runtime.observe(offline, "attention", "private")).count !== 0) throw assertion("Android Push delivered while offline");
+          if ((await runtime.observe(offline, "private")).count !== 0) throw assertion("Android Push delivered while offline");
           requireExecution();
           await runtime.pause(500);
         }
@@ -1184,7 +1163,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         await runtime.pushTransport?.({ wifi: true, mobile: true });
         // Restoring the WebAPK may replay its subscription; that is not the original send.
         const restoredWindow = await runtime.beginDeliveryTelemetry?.(activePhase);
-        await delivery("private", "attention", false, PUSH_RECOVERY_MS, restoredWindow);
+        await delivery("private", false, PUSH_RECOVERY_MS, restoredWindow);
         await clear(PUSH_RECOVERY_MS);
         await finish("network_verified", { wifiDelivery: true, ...(cellular ? { cellularDelivery: true } : { blocked: "cellular_path_unavailable" }), airplaneSuppressed: true, recovered: true });
       });
@@ -1193,7 +1172,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         const sleeping = await snapshot(s => s.inputRequired);
         let duringDoze = false;
         for (let elapsed = 0; elapsed < 30_000; elapsed += 500) {
-          const observation = await runtime.observe(sleeping, "attention", "private");
+          const observation = await runtime.observe(sleeping, "private");
           if (observation.count > 1 || observation.forbiddenFound || (observation.count === 1 && (!observation.titleMatches || !observation.bodyMatches))) throw assertion("Android Push Doze privacy failure");
           requireExecution();
           duringDoze ||= observation.count === 1; await runtime.pause(500);
@@ -1204,7 +1183,7 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
         let afterExit = false;
         const observationStart = runtime.now();
         while (!duringDoze && !afterExit && !pushBudgetExpired(runtime, input.execution, observationStart, 60_000)) {
-          const observed = await runtime.observe(sleeping, "attention", "private");
+          const observed = await runtime.observe(sleeping, "private");
           if (observed.count > 1 || observed.forbiddenFound || (observed.count === 1 && (!observed.titleMatches || !observed.bodyMatches))) throw assertion("Android Push Doze recovery privacy failure");
           requireExecution();
           if (pushBudgetExpired(runtime, input.execution, observationStart, 60_000)) break;

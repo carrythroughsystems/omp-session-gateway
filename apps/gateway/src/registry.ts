@@ -25,14 +25,6 @@ interface InternalMetadataRecord {
   metadata: SessionMetadata;
   immutableIdentity: string;
   receivedAtMs: number;
-  activityStopRevision: number | undefined;
-}
-
-/** Gateway-private edge notification; never part of the browser SessionEvent stream. */
-export interface SessionActivityStopEvent {
-  readonly type: "activity_stop";
-  readonly revision: number;
-  readonly session: SessionMetadata;
 }
 
 export type UpsertResult = "inserted" | "updated" | "ignored_older";
@@ -73,14 +65,12 @@ export type LaunchAuthorization =
 export class SessionRegistry {
   readonly #metadata = new Map<string, InternalMetadataRecord>();
   readonly #listeners = new Set<(event: SessionEvent) => void>();
-  readonly #activityStopListeners = new Set<(event: SessionActivityStopEvent) => void>();
-  readonly #pending: (SessionEvent | SessionActivityStopEvent)[] = [];
+  readonly #pending: SessionEvent[] = [];
   readonly #ttlMs: number;
   readonly #maxSessions: number;
   readonly #clock: RegistryClock;
   readonly #requestIdFactory: () => string;
   readonly #onListenerError: (error: unknown) => void;
-  #pendingHead = 0;
   #dispatching = false;
   #revision = 0;
 
@@ -117,24 +107,6 @@ export class SessionRegistry {
     return () => {
       this.#listeners.delete(listener);
     };
-  }
-
-  subscribeActivityStops(listener: (event: SessionActivityStopEvent) => void): () => void {
-    const admittedRevision = this.#revision;
-    const gate = (event: SessionActivityStopEvent): void => {
-      if (event.revision > admittedRevision) listener(event);
-    };
-    this.#activityStopListeners.add(gate);
-    return () => {
-      this.#activityStopListeners.delete(gate);
-    };
-  }
-
-  /** An intervening activity gap, restart, replacement, or ask invalidates delayed delivery. */
-  isCurrentActivityStop(event: SessionActivityStopEvent): boolean {
-    this.sweepExpired();
-    const record = this.#metadata.get(event.session.instanceId);
-    return record?.activityStopRevision === event.revision && record.metadata.generation === event.session.generation;
   }
 
   /**
@@ -242,20 +214,13 @@ export class SessionRegistry {
       existing.metadata = metadata;
       return "updated";
     }
-    const stopped = continues && existing.metadata.busy === true && metadata.busy === false &&
-      !existing.metadata.inputRequired && !metadata.inputRequired;
     this.#revision += 1;
     this.#metadata.set(input.instanceId, {
       metadata,
       immutableIdentity: projected.immutableIdentity,
       receivedAtMs,
-      activityStopRevision: stopped ? this.#revision :
-        continues && metadata.busy === false && !metadata.inputRequired ? existing.activityStopRevision : undefined,
     });
-    this.#emit(
-      { type: "session_upsert", revision: this.#revision, session: cloneMetadata(metadata) },
-      stopped ? { type: "activity_stop", revision: this.#revision, session: cloneMetadata(metadata) } : undefined,
-    );
+    this.#emit({ type: "session_upsert", revision: this.#revision, session: metadata });
     return existing === undefined ? "inserted" : "updated";
   }
 
@@ -263,9 +228,8 @@ export class SessionRegistry {
     if (record.metadata.busy === undefined) return;
     const { busy: _busy, ...metadata } = record.metadata;
     record.metadata = metadata;
-    record.activityStopRevision = undefined;
     this.#revision += 1;
-    this.#emit({ type: "session_upsert", revision: this.#revision, session: cloneMetadata(metadata) });
+    this.#emit({ type: "session_upsert", revision: this.#revision, session: metadata });
   }
 
   /** Compares everything a browser renders, ignoring the liveness stamp that moves every poll. */
@@ -328,8 +292,8 @@ export class SessionRegistry {
    * hand it to every listener the outer loop has not reached yet, ahead of the older revision they
    * are still owed. Queueing keeps delivery in strictly increasing revision order for all listeners.
    */
-  #notify<T extends SessionEvent | SessionActivityStopEvent>(event: T, listeners: ReadonlySet<(event: T) => void>): void {
-    for (const listener of listeners) {
+  #notify(event: SessionEvent): void {
+    for (const listener of this.#listeners) {
       try {
         const copy = "session" in event ? { ...event, session: cloneMetadata(event.session) }
           : event.type === "snapshot" ? { ...event, sessions: event.sessions.map(cloneMetadata) } : { ...event };
@@ -345,22 +309,15 @@ export class SessionRegistry {
     }
   }
 
-  #emit(event: SessionEvent, stop?: SessionActivityStopEvent): void {
+  #emit(event: SessionEvent): void {
     this.#pending.push(event);
-    // Both edges belong ahead of any mutation an ordinary observer triggers while receiving upsert.
-    if (stop !== undefined) this.#pending.push(stop);
     if (this.#dispatching) return;
     this.#dispatching = true;
     try {
-      while (this.#pendingHead < this.#pending.length) {
-        const next = this.#pending[this.#pendingHead] as SessionEvent | SessionActivityStopEvent;
-        this.#pendingHead += 1;
-        if (next.type === "activity_stop") this.#notify(next, this.#activityStopListeners);
-        else this.#notify(next, this.#listeners);
-      }
+      // The iterator also visits events appended by reentrant listeners.
+      for (const next of this.#pending) this.#notify(next);
     } finally {
-      this.#pending.splice(0, this.#pendingHead);
-      this.#pendingHead = 0;
+      this.#pending.length = 0;
       this.#dispatching = false;
     }
   }

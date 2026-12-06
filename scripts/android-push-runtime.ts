@@ -274,7 +274,7 @@ export function isPushNotificationRoute(value: unknown, origin: string): boolean
   } catch { return false; }
 }
 
-export function observePushLaunch(session: Pick<SessionMetadata, "generation" | "ask">, kind: "attention" | "activity_stop", postData: unknown):
+export function observePushLaunch(session: Pick<SessionMetadata, "generation" | "ask">, postData: unknown):
   { currentGeneration: boolean; currentRequest: boolean; modeMatches: boolean } {
   const invalid = { currentGeneration: false, currentRequest: false, modeMatches: false };
   if (typeof postData !== "string") return invalid;
@@ -282,8 +282,8 @@ export function observePushLaunch(session: Pick<SessionMetadata, "generation" | 
   try { body = JSON.parse(postData); } catch { return invalid; }
   if (typeof body !== "object" || body === null || Array.isArray(body)) return invalid;
   return { currentGeneration: "generation" in body && body.generation === session.generation,
-    currentRequest: kind === "activity_stop" || (session.ask !== undefined && "requestId" in body && body.requestId === session.ask.requestId),
-    modeMatches: "mode" in body && body.mode === (kind === "attention" ? "control" : "view") };
+    currentRequest: session.ask !== undefined && "requestId" in body && body.requestId === session.ask.requestId,
+    modeMatches: "mode" in body && body.mode === "control" };
 }
 
 /** CORS admission cannot mint a capability; every other request to a launch route still counts. */
@@ -683,13 +683,12 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
         detail: document.querySelector('input[name="notification-detail"]:checked')?.value ?? "session"};
     })()`);
   };
-  const title = (kind: "attention" | "activity_stop") => kind === "attention" ? "OMP session needs attention" : "OMP session activity stopped";
   const notificationTag = (session: SessionMetadata) => fleetNotificationTag(remoteIds.has(session.instanceId) ? remote.binding : undefined, session.instanceId);
-  const expectation = (session: SessionMetadata, kind: "attention" | "activity_stop", level = selectedDetail): NotificationExpectation => ({
-    packageName: packageName!, tag: notificationTag(session), title: title(kind),
+  const expectation = (session: SessionMetadata, level = selectedDetail): NotificationExpectation => ({
+    packageName: packageName!, tag: notificationTag(session), title: "OMP session needs attention",
     body: level === "private" ? "" : remoteIds.has(session.instanceId) ? `${remote.label} · ${session.instanceId.slice(-6)}` :
       [...[...(fleetEnabled ? [FLEET_PUSH_LOCAL_LABEL] : []), ...[session.title, session.cwdLabel].filter((value, index, values) => value && values.indexOf(value) === index)].join(" · ")].slice(0, 256).join(""),
-    forbidden: [PUSH_FIXTURE_ASK_BODY, PUSH_FIXTURE_ASK_TITLE, "Qualification benign activity canary"], originHost: new URL(identity.origin).host,
+    forbidden: [PUSH_FIXTURE_ASK_BODY, PUSH_FIXTURE_ASK_TITLE], originHost: new URL(identity.origin).host,
   });
   const snapshot = async (epoch: string, role: PushFixtureRole = "primary") => {
     checkExecution();
@@ -1084,7 +1083,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
         // Pin the post sampled with the exact-clear proof, not whichever post a later
         // delivered() happens to see. That closes the proof-to-delivery handoff race.
         if (verified) {
-          try { trackUnchangedNotificationPost(observedPosts, current, "attention", records[0]!); }
+          try { trackUnchangedNotificationPost(observedPosts, current, records[0]!); }
           catch (error) { throw privacyFailure({ cause: error }); }
         }
         return verified;
@@ -1467,9 +1466,9 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
       await mutate("shell", "input", "keyevent", "223");
       await wait(async () => parseKeyguardShowing(await command("shell", "dumpsys", "window")), "secure lock", 10_000);
     },
-    async observe(session, kind, level) {
+    async observe(session, level) {
       if (!await runtime.dndOff()) throw new Error("turn Do Not Disturb off on the Pixel for the qualification window");
-      const expected = expectation(session, kind, level);
+      const expected = expectation(session, level);
       const records = (await phaseRecords()).filter(record => record.tag.endsWith(expected.tag));
       const owned = records[0];
       const forbiddenFound = records.some(record => expected.forbidden.some(value => record.text.includes(value)));
@@ -1485,7 +1484,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
       }
       if (records.length > 0) { presentWorkerTopics.add(expected.tag); clearedWorkerPosts.delete(expected.tag); }
       else verifiedWorkerPosts.delete(expected.tag);
-      if (fleetEnabled && kind === "attention" && records.length === 1 && owned !== undefined) {
+      if (fleetEnabled && records.length === 1 && owned !== undefined) {
         // Read Android first, but do not freeze a negative cross-process sample:
         // getNotifications() can lag a newly posted OS record. Only reuse proven metadata.
         let prior = verifiedWorkerPosts.get(expected.tag);
@@ -1518,7 +1517,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
         verifiedWorkerPosts.set(expected.tag, prior);
       }
       if (records.length === 1 && owned !== undefined) {
-        try { trackUnchangedNotificationPost(observedPosts, session, kind, owned); } catch (error) { throw privacyFailure({ cause: error }); }
+        try { trackUnchangedNotificationPost(observedPosts, session, owned); } catch (error) { throw privacyFailure({ cause: error }); }
       }
       return { count: records.length, titleMatches: records.length === 1 && owned?.title === expected.title,
         bodyMatches: records.length === 1 && owned?.body === expected.body,
@@ -1558,7 +1557,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
       await mutate("shell", "input", "keyevent", "224");
       await Bun.sleep(1_200);
       await runtime.assertNotificationOwnership();
-      const expected = expectation(session, "attention", level);
+      const expected = expectation(session, level);
       const found = await findAndroidNotification(mutate, expected);
       await wait(async () => {
         const records = (await phaseRecords()).filter(record => record.tag.endsWith(expected.tag));
@@ -1568,13 +1567,13 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
       const body = expected.body;
       const privateHidden = !texts.some(text => [session.title, session.cwdLabel, remote.label, FLEET_PUSH_LOCAL_LABEL].some(label => label !== undefined && text.includes(label)));
       const checked = { locked: parseKeyguardShowing(await command("shell", "dumpsys", "window")),
-        title: texts.some(text => text.includes(title("attention"))),
+        title: texts.some(text => text.includes(expected.title)),
         detail: level === "private" ? privateHidden : texts.some(text => text.includes(body)),
         privacy: !texts.some(text => expected.forbidden.some(value => text.includes(value))) };
       if (!Object.values(checked).every(Boolean)) throw privacyFailure();
       return true;
     },
-    async tap(session, kind, stale) {
+    async tap(session, stale) {
       const sourceOrigin = remoteIds.has(session.instanceId) ? remote.origin : identity.origin;
       const revoked = sourceOrigin === remote.origin && fleetRevoked;
       await runtime.assertNotificationOwnership();
@@ -1721,7 +1720,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
             if (request.url !== `${sourceOrigin}/api/v1/sessions/${encodeURIComponent(session.instanceId)}/launch`) return;
             if (typeof params.requestId === "string") requests.add(params.requestId);
             if ("postData" in request && typeof request.postData === "string") {
-              ({ currentGeneration, currentRequest, modeMatches } = observePushLaunch(session, kind, request.postData));
+              ({ currentGeneration, currentRequest, modeMatches } = observePushLaunch(session, request.postData));
             }
           }
           if (method === "Network.responseReceived" && typeof params.requestId === "string" && requests.has(params.requestId)) {
@@ -1739,7 +1738,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
           stage = "notification input";
           await mutate("shell", "input", "keyevent", "224");
           await Bun.sleep(1_200);
-          await tapAndroidNotification(mutate, expectation(session, kind));
+          await tapAndroidNotification(mutate, expectation(session));
           stage = "keyguard authentication";
           // Menu/dismiss-keyguard would replace the notification's pending launch action.
           // Authenticate the bouncer created by the tap, without another dismiss request.
@@ -1769,9 +1768,8 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
             if (stale ? !metadataObserved && !revoked : launches !== 1 || successful !== 1) return false;
             return driver.evaluate<boolean>(stale ?
               'location.pathname === "/" && document.querySelector("#status-banner")?.dataset.kind === "expired"' :
-              `location.pathname === "/client/" && document.querySelector(".conn-chip")?.dataset.state === "connected" && (${kind === "attention" ?
-                `[...document.querySelectorAll('.sh-ask-option')].some(button => button.textContent?.includes(${JSON.stringify(PUSH_FIXTURE_ASK_BODY)}) && !button.disabled)` :
-                'document.querySelector(".sh-composer-input") instanceof HTMLTextAreaElement'})`);
+              `location.pathname === "/client/" && document.querySelector(".conn-chip")?.dataset.state === "connected" &&
+                [...document.querySelectorAll('.sh-ask-option')].some(button => button.textContent?.includes(${JSON.stringify(PUSH_FIXTURE_ASK_BODY)}) && !button.disabled)`);
           }, "notification destination", 90_000);
           if (!stale && !modeMatches) throw new Error("notification tap requested the wrong authority mode");
           stage = "surface readback";
@@ -1845,7 +1843,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
     },
     async replay(session) {
       if (session.ask === undefined || currentEpoch === undefined) throw new Error("Android Push replay needs the request it re-presents");
-      const expected = expectation(session, "attention");
+      const expected = expectation(session);
       // Launching the app re-saves its subscription, and the gateway then re-sends each current ask
       // on this tag, replacing the replay. A newer ask therefore needs the app already open.
       const live = remoteIds.has(session.instanceId) ? await snapshot(currentEpoch, "remote") :
@@ -2201,9 +2199,9 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
       () => { /* A diagnostic never feeds or replaces a verdict. */ })
       .finally(() => { sampling = false; });
   };
-  runtime.observe = async (session, kind, level) => {
-    try { return await observe(session, kind, level); }
-    finally { if (fleetEnabled && kind === "attention" && packageName !== undefined) sampleAttention(session, packageName); }
+  runtime.observe = async (session, level) => {
+    try { return await observe(session, level); }
+    finally { if (fleetEnabled && packageName !== undefined) sampleAttention(session, packageName); }
   };
   const restartReplacement = runtime.fleet.restartReplacement;
   // While the proof is withheld, sample the re-minted request's worker, OS and freezer state.

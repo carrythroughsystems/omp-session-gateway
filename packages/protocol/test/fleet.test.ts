@@ -79,10 +79,9 @@ describe("fleet derivations", () => {
 });
 
 describe("fleet push messages", () => {
-  test("accept the documented attention, stop, and clear examples", () => {
+  test("accept the documented attention and clear examples", () => {
     expect(parseFleetPushMessage(attention)).toEqual(attention as never);
     const { requestId: _request, title: _title, body: _body, type: _type, source: _source, ...session } = attention;
-    expect(parseFleetPushMessage({ ...session, type: "activity_stop", title: "OMP session activity stopped" }).type).toBe("activity_stop");
     expect(parseFleetPushMessage({ ...session, type: "clear", requestId })).toEqual({ ...session, type: "clear", requestId } as never);
     reject(() => parseFleetPushMessage({ version: 3, type: "sync", seq: { epoch: 7, n: 43 }, badge: { count: 1, complete: false }, fresh: ["local"], pending: [] }));
   });
@@ -132,7 +131,6 @@ describe("fleet push messages", () => {
     const { body: _body, title: _title, requestId: _request, ...session } = attention;
     expect(parseFleetPushMessage({ ...session, source: otherBinding, type: "clear", requestId }, labels).type).toBe("clear");
     reject(() => parseFleetPushMessage({ ...session, source: otherBinding, type: "attention", requestId, title: "OMP session needs attention" }, labels));
-    reject(() => parseFleetPushMessage({ ...session, source: otherBinding, type: "activity_stop", title: "OMP session activity stopped" }, labels));
   });
 
   test("reject malformed ordering, badge, and binding fields", () => {
@@ -168,8 +166,6 @@ describe("fleet notification data and routes", () => {
   test("v3 data may name a remote binding; v2 data may not", () => {
     expect(parseNotificationData({ version: 3, type: "attention", source: binding, instanceId, requestId }))
       .toEqual({ kind: "attention", source: binding, instanceId, requestId });
-    expect(parseNotificationData({ version: 3, type: "activity_stop", instanceId, generation: 2 }))
-      .toEqual({ kind: "activity_stop", instanceId, generation: 2 });
     expect(parseNotificationData({ version: 2, type: "attention", source: binding, instanceId, requestId })).toBeUndefined();
     expect(parseNotificationData({ version: 3, type: "attention", source: "studio", instanceId, requestId })).toBeUndefined();
     expect(parseNotificationData({ version: 3, type: "attention", instanceId, requestId, seq: 1 })).toBeUndefined();
@@ -178,7 +174,6 @@ describe("fleet notification data and routes", () => {
   test("routes round-trip the binding and reject repeated, extra, or malformed parameters", () => {
     for (const intent of [
       { kind: "attention", source: binding, instanceId, requestId },
-      { kind: "activity_stop", source: binding, instanceId, generation: 4 },
       { kind: "attention", instanceId, requestId },
     ] as const) {
       expect(parseNotificationRoute(new URL(notificationRoutePath(intent), "https://home.example"))).toEqual(intent);
@@ -189,7 +184,6 @@ describe("fleet notification data and routes", () => {
     expect(parseNotificationRoute(new URL(`${base}?request=${requestId}&request=${requestId}`))).toBeUndefined();
     expect(parseNotificationRoute(new URL(`${base}?request=${requestId}&origin=x`))).toBeUndefined();
     expect(parseNotificationRoute(new URL(`${base}?source=${binding}`))).toBeUndefined();
-    expect(parseNotificationRoute(new URL(`${base}?activity=stopped&generation=1&source=${binding}&extra=1`))).toBeUndefined();
   });
 });
 
