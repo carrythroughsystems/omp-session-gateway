@@ -11,7 +11,7 @@
   "tailscaleSha256": "80eb007e39dfebe17299fa1a09c79a8e1d934f76e0246c0817ebe3af675b7ef6",
   "tailscalePublisher": "Tailscale Inc.",
   "pywinrmVersion": "0.5.0",
-  "freerdpVersion": "3.33.1",
+  "freerdpVersion": "3.34.1",
   "omp": {
     "version": "19.4.6",
     "sourceCommit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
