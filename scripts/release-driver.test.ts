@@ -134,7 +134,7 @@ function state(phase: DriverState["phase"] = "selected"): DriverState {
   return { schemaVersion: 1, sequence: 1, phase, issue: { ...issue }, version: "0.7.5", candidate: "v0.7.5-prealpha.1", selectedMain: "a".repeat(40), previousStable: "v0.7.4", authorityPolicy: authority.policy, date: "2026-10-07" };
 }
 function pr(overrides: Partial<PullRequest> = {}): PullRequest {
-  return { number: 401, title: "chore(release): approve v0.7.5", author: config.bot, authorType: "User", headRepository: REPOSITORY, base: "main", headRef: "release-driver/400/v0.7.5-prealpha.1-approve", head: "b".repeat(40), tree: "c".repeat(40), draft: false, state: "open", merged: false, mergeVerified: true, behind: false, checksPassed: true, files: [], url: "https://github.com/carrythroughsystems/omp-session-gateway/pull/401", ...overrides };
+  return { number: 401, title: "chore(release): approve v0.7.5", author: config.bot, authorType: "User", headRepository: REPOSITORY, base: "main", headRef: "release-driver/400/v0.7.5-prealpha.1-approve", head: "b".repeat(40), tree: "c".repeat(40), draft: false, state: "open", merged: false, mergeVerified: true, behind: false, checksPassed: true, failedChecks: [], files: [], url: "https://github.com/carrythroughsystems/omp-session-gateway/pull/401", ...overrides };
 }
 function order(overrides: Partial<PullRequest> = {}): PullRequest {
   return pr({ author: "carrythroughsystems[bot]", authorType: "Bot", headRef: "carrythrough/order-400", draft: true, files: ORDER_SCOPE.map(filename => ({ filename })), ...overrides });
@@ -2701,6 +2701,66 @@ test("prepare and record PRs require bot identity, open/merged state and strict 
     expect(nextStep(state(phase), snapshot({ prepare: pr({ checksPassed: false }), record: pr({ checksPassed: false }) }), config).operation).toBe("idle");
     expect(nextStep(state(phase), snapshot({ prepare: pr({ behind: true }), record: pr({ behind: true }) }), config).operation).toBe("update-release-pr");
   }
+});
+
+test("a failed required check is named instead of awaited on order, release and approve PRs", () => {
+  const failed = { checksPassed: false, failedChecks: ["windows-service-lifecycle"] };
+  const named = { operation: "idle" as const, detail: "required check failed on #401: windows-service-lifecycle; rerun its failed jobs",
+    failedChecks: { pr: 401, head: "b".repeat(40), checks: ["windows-service-lifecycle"], url: pr().url } };
+  for (const phase of ["prepare-open", "record-open"] as const) {
+    expect(nextStep(state(phase), snapshot({ prepare: pr(failed), record: pr(failed) }), config)).toEqual(named);
+    expect(nextStep(state(phase), snapshot({ prepare: pr({ checksPassed: false }), record: pr({ checksPassed: false }) }), config))
+      .toEqual({ operation: "idle", detail: "waiting for strict required PR checks against current main" });
+  }
+  const approval = { ...state("approval-required"), candidateCommit: evidence.candidateCommit, candidateDigest: evidence.candidateDigest, approvePr: 401, approvedHead: "b".repeat(40), approvedTree: "c".repeat(40) };
+  expect(nextStep(approval, snapshot({ approve: pr(failed) }), config)).toEqual({ ...named, holdReason: "required-checks-missing" as const });
+  expect(nextStep(state(), snapshot({ upstreamTag: "v18.5.1", order: order(failed) }), config)).toEqual(named);
+});
+
+test("a failed required check is announced once per head and context set, then a passing rerun merges", async () => {
+  // v0.14.0: windows-service-lifecycle failed on approve #709 and the driver idled 44 minutes with nobody told.
+  const fake = new FakeDriver();
+  fake.state = { ...state("prepare-open"), preparePr: 402 };
+  fake.repo.prepare = pr({ number: 402, checksPassed: false, failedChecks: ["windows-service-lifecycle"] });
+  const detail = "required check failed on #402: windows-service-lifecycle; rerun its failed jobs";
+  expect((await tick(fake, config, true)).detail).toBe(detail);
+  expect(fake.comments.size).toBe(0);
+  expect((await tick(fake, config)).detail).toBe(detail);
+  expect((await tick(fake, config)).detail).toBe(detail);
+  expect([...fake.comments.values()]).toEqual([expect.stringContaining(`release-driver: prepare-open — ${detail}`)]);
+  expect(fake.saves).toBe(0);
+  fake.repo.prepare = pr({ number: 402, checksPassed: false });
+  expect((await tick(fake, config)).detail).toBe("waiting for strict required PR checks against current main");
+  fake.repo.prepare = pr({ number: 402, head: "d".repeat(40), checksPassed: false, failedChecks: ["windows-service-lifecycle"] });
+  await tick(fake, config);
+  expect(fake.comments.size).toBe(2);
+  fake.repo.prepare = pr({ number: 402, head: "d".repeat(40) });
+  expect((await tick(fake, config)).operation).toBe("merge-prepare");
+});
+
+test("a required context fails only while its newest GitHub Actions runs all completed without success", async () => {
+  type CheckRun = { name: string; status: string; conclusion: string | null; app: { slug: string } };
+  class Checks extends StudioDriver {
+    runs: CheckRun[] = [];
+    override async api<T>(path: string): Promise<T | undefined> {
+      return (path.startsWith("pulls/") ? {
+        mergeable_state: "blocked", mergeable: true, user: { login: config.bot, type: "User" },
+        head: { sha: "head", ref: "release-driver/400/v0.7.5-prealpha.1-prepare", repo: { full_name: REPOSITORY } },
+        base: { ref: "main", sha: "base" }, draft: false, state: "open", merged: false, merged_by: null, merge_commit_sha: null,
+      } : { tree: { sha: "tree" } }) as T;
+    }
+    override async pages<T>(): Promise<T[]> { return []; }
+    override async gh<T>(): Promise<T | undefined> { return [{ check_runs: this.runs }] as T; }
+  }
+  const run = (name: string, status: string, conclusion: string | null, slug = "github-actions"): CheckRun => ({ name, status, conclusion, app: { slug } });
+  const others = REQUIRED_CHECKS.filter(name => name !== "windows-service-lifecycle").map(name => run(name, "completed", "success"));
+  const runtime = new Checks(driverConfig(), true);
+  runtime.runs = [...others, run("windows-service-lifecycle", "completed", "failure"), run("browser-core", "completed", "failure", "another-app")];
+  expect(await runtime.readPr(402)).toMatchObject({ checksPassed: false, failedChecks: ["windows-service-lifecycle"] });
+  runtime.runs = [...others, run("windows-service-lifecycle", "queued", null)];
+  expect(await runtime.readPr(402)).toMatchObject({ checksPassed: false, failedChecks: [] });
+  runtime.runs = [...others, run("windows-service-lifecycle", "completed", "success")];
+  expect(await runtime.readPr(402)).toMatchObject({ checksPassed: true, failedChecks: [] });
 });
 
 test("crash between provider write and state save reconciles the same effect without duplication", async () => {

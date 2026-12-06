@@ -366,13 +366,18 @@ export class StudioDriver implements DriverPort {
       this.gh<{ check_runs: { name: string; status: string; conclusion: string; app: { slug: string } }[] }[]>(["api", "--paginate", "--slurp", `repos/${REPOSITORY}/commits/${pr.head.sha}/check-runs?per_page=100&filter=latest`]),
       pr.merged && pr.merge_commit_sha !== null ? this.api<{ tree: { sha: string }; verification: { verified: boolean } }>(`git/commits/${pr.merge_commit_sha}`) : undefined,
     ]);
-    const runs = checks!.flatMap(page => page.check_runs);
+    const runs = checks!.flatMap(page => page.check_runs).filter(run => run.app.slug === "github-actions");
+    const required = REQUIRED_CHECKS.map(name => [name, runs.filter(run => run.name === name)] as const);
     return { number, title: pr.title, author: pr.user.login, authorType: pr.user.type, headRepository: pr.head.repo?.full_name ?? "",
       base: pr.base.ref, baseCommit: pr.base.sha, headRef: pr.head.ref, head: pr.head.sha, tree: head!.tree.sha, draft: pr.draft,
       state: pr.state, merged: pr.merged, mergedBy: pr.merged_by?.login, mergeCommit: pr.merge_commit_sha ?? undefined,
       mergeTree: merge?.tree.sha, mergeVerified: merge?.verification.verified, behind: pr.mergeable_state === "behind" || pr.mergeable_state === "unknown",
       mergeable: pr.mergeable_state === "dirty" ? false : pr.mergeable_state === "unknown" ? null : pr.mergeable,
-      checksPassed: REQUIRED_CHECKS.every(name => runs.some(run => run.name === name && run.status === "completed" && run.conclusion === "success" && run.app.slug === "github-actions")), files, url: pr.html_url };
+      checksPassed: required.every(([, own]) => own.some(run => run.status === "completed" && run.conclusion === "success")),
+      // `filter=latest` makes a rerun's queued run the newest, so only an unanswered failure counts.
+      failedChecks: required.filter(([, own]) => own.length > 0 && own.every(run => run.status === "completed" && run.conclusion !== "success"))
+        .map(([name]) => name),
+      files, url: pr.html_url };
   }
   async issues(previous?: TrackingIssue): Promise<TrackingIssue[]> {
     const raw = await this.pages<{ number: number; title: string; user: { login: string }; html_url: string; created_at: string; labels?: { name: string }[]; pull_request?: unknown }>("issues?state=open&creator=github-actions%5Bbot%5D&per_page=100");
