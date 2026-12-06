@@ -64,6 +64,37 @@ test.skipIf(!WINDOWS)("a failing native call names its step, or its executable w
   expect(result.stdout.split(/\r?\n/u)).toEqual(["native command failed: bun-install exit 3", "native command failed: cmd.exe exit 2"]);
 }, 2 * HANG_DEADLINE_MS);
 
+test.skipIf(!WINDOWS)("publication requires one named pipe from the launcher or its direct child", async () => {
+  const result = await runGuest("", String.raw`
+$env:USERPROFILE = $base
+$directory = Join-Path $env:USERPROFILE '.omp\run\collab-hosts'
+New-Item -ItemType Directory -Path $directory -Force | Out-Null
+function PublishFixture($name, $hostPid, $endpoint = '\\.\pipe\fixture') {
+  @{ pid = $hostPid; endpoint = $endpoint } | ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $directory "$name.json")
+}
+function ObservePublication {
+  $report = . '${guestScript}' @{ action = 'publication'; epoch = '00000000-0000-0000-0000-000000000000'; ompPid = $PID }
+  ($report | ConvertFrom-Json).namedPipe
+}
+$child = Start-Process -FilePath ping.exe -ArgumentList @('-n', '60', '127.0.0.1') -PassThru -WindowStyle Hidden
+try {
+  $otherPid = (Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -Property ParentProcessId).ParentProcessId
+  PublishFixture 'unrelated' $otherPid
+  ObservePublication
+  PublishFixture 'launcher' $PID
+  ObservePublication
+  PublishFixture 'child' $child.Id
+  ObservePublication
+  Remove-Item -LiteralPath (Join-Path $directory 'launcher.json')
+  ObservePublication
+  PublishFixture 'child' $child.Id 'not-a-named-pipe'
+  ObservePublication
+} finally { Stop-Process -Id $child.Id -Force -ErrorAction SilentlyContinue }`);
+  expect(result.exitCode).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout.split(/\r?\n/u)).toEqual(["False", "True", "False", "True", "False"]);
+}, 2 * HANG_DEADLINE_MS);
+
 test.skipIf(!WINDOWS)("stopping OMP leaves a process that reused its stored ID and reports it stopped", async () => {
   const result = await runGuest(
     "",

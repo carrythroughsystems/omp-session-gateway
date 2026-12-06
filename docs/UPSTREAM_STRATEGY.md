@@ -30,7 +30,7 @@ The gateway reads `~/.omp/run/collab-hosts`, queries each OMP host (one running 
 - Inspect embedded browser-client and vendored-helper source drift daily (`08:23 UTC`) against published OMP releases without requesting a release; see [Source drift report and refresh](../packages/collab-client/README.md#source-drift-report-and-refresh).
 - Validate discovery files, `snapshot` and `link` queries, error codes, and generation (OMP's counter that increments when a session is replaced) and access races ([Protocol](PROTOCOL.md)).
 - Treat only `ENOENT` and `ECONNREFUSED` as proof that a queried OMP host is dead.
-- Exercise start, stop, switch, branch, resume, and gateway restart against stock mainline OMP ([Daily upstream canary](LIFECYCLE_BRANCH_RESUME.md#daily-upstream-canary)).
+- Exercise start, stop, switch, branch, resume, and gateway restart against stock mainline OMP ([Daily upstream canary](LIFECYCLE_BRANCH_RESUME.md#daily-upstream-canary)). The POSIX canary distinguishes older in-place rewinds from the room rotation introduced by [`c1ae78e924`](https://github.com/can1357/oh-my-pi/commit/c1ae78e924) in OMP 19.2.0, which must revoke the old links and publish the next generation on the same instance.
 - Verify link formats through the upstream link parser in [`packages/collab-client`](../packages/collab-client/README.md) without logging or storing capabilities.
 - Qualify each signed release against its pinned baseline; see [Current claim](COMPATIBILITY.md#current-claim).
 

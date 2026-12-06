@@ -280,23 +280,28 @@ describe("lifecycle evidence", () => {
     ], marker)).toBe(false);
   });
 
-  test("requires a complete positive rewind status, not selection, failure, or quoted text", () => {
-    expect(hasRewindConfirmation("header\n  Rewound to selected point  \nfooter")).toBe(true);
-    for (const status of ["Rewound 1 turn", "Rewound 2 turns", "Rewound 10 turns", "✓ Rewound 100 turns"]) {
-      expect(hasRewindConfirmation(`header\n  ${status}  \nfooter`)).toBe(true);
+  test("distinguishes complete rewind statuses and reads the new session's dropped turn count", () => {
+    for (const [status, droppedTurns] of [
+      ["Rewound to selected point", 0], ["Rewound 1 turn", 1], ["Rewound 2 turns", 2], ["Rewound 10 turns", 10],
+      ["✓ Rewound 100 turns", 100], ["✔ Rewound to selected point", 0],
+    ] as const) {
+      expect(hasRewindConfirmation(`header\n  ${status}  \nfooter`)).toEqual({ kind: "in-place" });
+      expect(hasRewindConfirmation(`header\n  ${status} in a new session  \nfooter`)).toEqual({ kind: "new-session", droppedTurns });
     }
+  });
+
+  test("rejects incomplete, malformed, or unsuccessful rewind statuses", () => {
     for (const status of [
       "Rewound 0 turns", "Rewound 01 turns", "Rewound 1 turns", "Rewound 2 turn",
       "Rewound -1 turn", "Rewound 1.5 turns", "selected: Rewound 2 turns",
       "Rewound 2 turns failed", "Rewound 2 turns?", "Rewind undone",
+      "Already at this point", "selected: Rewound to selected point",
+      "Rewound to selected point failed", "Rewound to selected point?", "Rewound to selected point in history",
+      "Rewound 0 turns in a new session", "Rewound 2 turns in a new session?",
+      "Rewound to selected point in a new session failed", "selected: Rewound 1 turn in a new session",
     ]) {
-      expect(hasRewindConfirmation(status)).toBe(false);
+      expect(hasRewindConfirmation(status)).toBeUndefined();
     }
-    expect(hasRewindConfirmation("Already at this point")).toBe(false);
-    expect(hasRewindConfirmation("selected: Rewound to selected point")).toBe(false);
-    expect(hasRewindConfirmation("Rewound to selected point failed")).toBe(false);
-    expect(hasRewindConfirmation("Rewound to selected point?")).toBe(false);
-    expect(hasRewindConfirmation("Rewound to selected point in history")).toBe(false);
   });
 });
 

@@ -16,13 +16,13 @@ The v0.13.0 campaign qualified these scenarios only for its recorded candidate a
 
 ### Stock OMP semantics
 
-Stock OMP separates commands that replace the active session from commands that navigate branches inside one session file. Because a collaboration guest snapshot replicates every entry in the session file, including sibling branches, transcript contents alone cannot prove an in-session rewind.
+Stock OMP separates commands that replace the active session from commands that navigate branches inside one session file. Starting in OMP 19.2.0, `/branch` replaces the session. In older OMP, the rewind stays in the same file, and a collaboration guest snapshot still includes sibling branches, so transcript contents alone cannot prove that rewind.
 
 | Command | Session effect | Gateway-visible change | Exercised by |
 |---|---|---|---|
 | `/new` | Starts a new session | Same `instanceId`, `generation + 1` | POSIX `canary`; retained-Mac lane; Mac development runner |
 | `/fork` | Copies the session to a new file immediately, with no selector | Same `instanceId`, `generation + 1` | POSIX `canary`; retained-Mac lane; Mac development runner |
-| `/branch` (alias `/rewind`) | Opens `↶ Rewind · pick the point to continue from` and rewinds in place | Same `instanceId` and `generation` | POSIX `canary` |
+| `/branch` (alias `/rewind`) | Opens `↶ Rewind · pick the point to continue from`; rewinds into a new file from OMP 19.2.0, in place through 19.1.x | Same `instanceId`; `generation + 1` from 19.2.0, unchanged through 19.1.x | POSIX `canary` |
 | `/tree` | Navigates branches inside the active session | Same `instanceId` and `generation` | Upstream source review ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)) |
 | Exit, then `omp --continue` in the same directory | Resumes the saved session in a new process | Old `instanceId` gone; new `instanceId` at `generation` `1` | POSIX `canary`; `canary-windows`; retained-Mac lane; Mac development runner |
 
@@ -45,18 +45,18 @@ Before running the canary locally, run `bun install --frozen-lockfile` in the re
 The script executes 11 stages in order (`CANARY_STAGES`):
 
 1. `prepare`: reads `version` and `engines.bun` from OMP's `package.json`, checks the running Bun version, creates a `0700` temporary root and private `HOME`, and verifies `omp --version` is stock mainline `>= 18.1.20` (retaining the manifest version in the report on pre-flight failure).
-2. `publish`: sets `collab.autoStart` to `control` in the private `HOME`, verifies `omp config get collab.autoStart --json` read-back, starts an interactive OMP fixture (`env -i` in `tmux` on POSIX, or a hidden PowerShell console on Windows), and waits up to 90 seconds for `<HOME>/.omp/run/collab-hosts` to publish the PID's discovery file.
+2. `publish`: sets `collab.autoStart` to `control` in the private `HOME`, verifies `omp config get collab.autoStart --json` read-back, starts an interactive OMP fixture (`env -i` in `tmux` on POSIX, or a hidden PowerShell console on Windows), and waits up to 90 seconds for a discovery file in `<HOME>/.omp/run/collab-hosts` from the launched PID. On Windows, OMP 19.4.2 and newer can publish from a verified direct child instead.
 3. `snapshot`: queries `snapshot` through `OmpHostReader` and requires `generation` `1`, `access: "control"`, and the expected fixture model.
 4. `stale-generation`: queries `link` for `generation + 1` in `view` mode and requires `refused`.
 5. `view`: resolves a `view` capability and connects the embedded `GuestClient`, requiring `phase === "live"` and `readOnly === true`.
 6. `control`: resolves a `control` capability, connects `GuestClient` (`readOnly === false`), submits a synthetic prompt marker, and waits up to 30 seconds for the live transcript to settle with that prompt.
 7. `new-generation` (*POSIX only*): submits `/new` in `tmux`, waits for the same `instanceId` at `generation + 1`, verifies prior-generation `view` and `control` link queries return `refused`, resolves a fresh `control` capability, and connects a fresh **View** `GuestClient`.
 8. `fork` (*POSIX only*): submits two synthetic prompts, submits `/fork`, requires `generation + 1` on the same `instanceId` with prior-generation `view` and `control` refused, and checks that the fresh **View** transcript retains both prompts.
-9. `branch-rewind` (*POSIX only*): submits `/branch`, selects the earlier prompt in `↶ Rewind · pick the point to continue from`, confirms the anchored status line `Rewound to selected point` in memory without printing terminal output, verifies `instanceId` and `generation` stay unchanged, resolves fresh `control` and **View** capabilities, and clears the restored draft before submitting a new prompt.
+9. `branch-rewind` (*POSIX only*): submits `/branch`, closes the guests, and steps back once in `↶ Rewind · pick the point to continue from`. It matches `Rewound to selected point` or a positive turn count in memory without printing terminal output. With the `in a new session` suffix (OMP 19.2.0 and newer), it requires the same `instanceId` at `generation + 1` in a new discovery entry, with old **View** and **Control** queries `refused` or `gone`. Without the suffix it requires unchanged identity and generation. It resolves fresh **Control** and **View** links. After a rotation, the positive count in the status must match exactly how many trailing fixture prompts are gone from the fresh **View** transcript, with earlier prompts retained. It clears any restored draft before submitting a new prompt.
 10. `continue`: stops the OMP process, waits up to 30 seconds for exit and revocation (`gone` or entry removed), relaunches OMP with `--continue` in the same working directory, requires a new `instanceId` at `generation` `1` with prior capabilities returning `refused` or `gone`, and confirms a fresh **View** transcript retains the pre-stop prompt.
 11. `unregister`: stops all started OMP processes, verifies their discovery entries are removed or `gone`, runs `omp collab list` if needed so OMP prunes any dead file, and removes the empty discovery directory and temporary root.
 
-On Windows (`platform: "windows"`), the hidden console has no keystroke transport and stops with `taskkill.exe /PID <pid> /T /F`, closing its named pipe. The runner executes `continue` and `unregister` while marking `new-generation`, `fork`, and `branch-rewind` as `skipped`; `parseCanarySummary` rejects any other skip pattern on Windows, and skipped stages are not passed transitions.
+On Windows (`platform: "windows"`), the hidden console has no keystroke transport. The runner uses the same discovery PID check when continuing a session and stops the original launcher and its children with `taskkill.exe /PID <pid> /T /F`, closing the named pipe. The runner executes `continue` and `unregister` while marking `new-generation`, `fork`, and `branch-rewind` as `skipped`; `parseCanarySummary` rejects any other skip pattern on Windows, and skipped stages are not passed transitions.
 
 ### Retained-Mac stable lane
 
@@ -92,7 +92,7 @@ Once all four concurrent lanes settle and the relay tunnel stops, `ompPublicatio
 4. Stop the OMP process, wait up to 45 seconds for the card to disappear from `GET /api/v1/sessions`, relaunch with `--continue`, and require a new `instanceId` at `generation` `1` with the same `cwdLabel` and `200` `no-store` **View** and **Control** launches.
 5. Stop the resumed process and verify the card disappears from `GET /api/v1/sessions`.
 
-`/branch` is excluded because in-file rewinds produce no gateway-visible change. Additive boolean and count evidence is recorded at `lanes.ompPublication.evidence.lifecycle` (`newGeneration`, `fork`, and `resumed`; receipt schema `3`). An interrupted or failed step leaves `ompPublication` non-passed (`"running"` or `"failed"`), so resuming `qualify:stable` reruns the complete lifecycle sequence.
+Only the POSIX canary exercises `/branch`, both for older in-file rewinds and for rewinds that rotate the room. Additive boolean and count evidence is recorded at `lanes.ompPublication.evidence.lifecycle` (`newGeneration`, `fork`, and `resumed`; receipt schema `3`). An interrupted or failed step leaves `ompPublication` non-passed (`"running"` or `"failed"`), so resuming `qualify:stable` reruns the complete lifecycle sequence.
 
 ### Tested evidence — 2026-10-01
 
