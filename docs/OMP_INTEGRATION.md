@@ -11,8 +11,8 @@ Production deployment requires Bun `>=1.4.5` for v0.13.0, TUN-mode Tailscale Ser
 | Surface | Pin or contract | Notes |
 |---|---|---|
 | Stock mainline OMP host | `>= 18.1.20` | Minimum OMP version supplying the native local registry (`collab.autoStart`). |
-| Engineering host baseline | `v19.1.1` (`31ffee513f27a01bba7d4dfbe12bae239cdc646a`) | Exact OMP commit and Git tree (`3f27b6346d6319234bcd91d8148c15d077cea436`) in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json) ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). |
-| Embedded browser client | `v19.1.1` (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.1.1`) | Provenance pin in [`packages/collab-client`](../packages/collab-client/README.md): independent `collab-web` source, wire dependency, and vendored `pi-utils` helper provenance, with bounded resync rejoin and older-host rendering retained. |
+| Engineering host baseline | `v19.4.6` (`e8c09171198f8efaff4aefd54c8ce892a529b742`) | Exact OMP commit and Git tree (`e9f2acde2288796675e4d878fdb9d7f2d7542563`) in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json) ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). |
+| Embedded browser client | `v19.4.6` (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.4.6`) | Provenance pin in [`packages/collab-client`](../packages/collab-client/README.md): independent `collab-web` source, wire dependency, and vendored `pi-utils` helper provenance, with bounded resync rejoin and older-host rendering retained. |
 | Gateway runtime | Bun `>=1.4.5` | Runtime floor for `omp-gateway` (the CLI), `omp-gatewayd` (the daemon), and v0.13.0 release archives. |
 
 For the latest release and its qualified hardware matrix, see [Current claim](COMPATIBILITY.md#current-claim) and [Release status](RELEASE_STATUS.md).
@@ -21,7 +21,7 @@ For the latest release and its qualified hardware matrix, see [Current claim](CO
 
 Under registry v1 ([Protocol](PROTOCOL.md)), the gateway validates only the fields it reads and ignores unknown additive fields ([ADR-028](DECISIONS.md#adr-028--consume-mainline-omp-discovery-and-resolve-capabilities-only-at-launch)). Any snapshot naming `prompt`, `question`, `options`, `prefill`, `answer`, `requestId`, or `count` is refused as a privacy violation.
 
-The minimum host stayed at `18.1.20` when the engineering baseline moved to `v19.1.1`: its registry and collab settings are unchanged from `v18.20.0`, its native IPC keeps the same local-socket and named-pipe query path, and the additive guest `resume`, `deliver-queue` and prompt `followUp` frames affect the embedded browser client, not the gateway's metadata registry reader.
+The minimum host stays at `18.1.20` with the `v19.4.6` engineering baseline. The registry, collab settings, and local-socket and named-pipe query endpoints are unchanged; the new touch broker is a separate OMP daemon protocol that the gateway does not read. Hosts from `v19.2.0` rotate the collaboration generation on rewind as they already do on `/new` and `/fork`.
 
 OMP hosts (one running `omp` process per collaboration entry) at `18.2.9` or newer ([PR #12844](https://github.com/can1357/oh-my-pi/pull/12844)) emit optional boolean `busy` (OMP's `session.isStreaming` state): `true` while running a turn, `false` while idle, and unknown when omitted or `null`. OMP `18.1.20`–`18.2.8` hosts appear in the directory with unknown activity; `busy` is not proof of task completion or process exit.
 

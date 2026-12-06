@@ -1270,9 +1270,10 @@ mkdir -p "$native_fixture"
 printf '%s\n' "{\"private\":true,\"dependencies\":{\"@oh-my-pi/pi-natives\":\"${OMP_VERSION}\"}}" \
   >"$native_fixture/package.json"
 (cd "$native_fixture" && ~/.bun/bin/bun install)
-native_file=pi_natives.linux-x64-baseline.node
-cp "$native_fixture/node_modules/@oh-my-pi/pi-natives-linux-x64/$native_file" \
-  "packages/natives/native/$native_file"
+native_dir="$native_fixture/node_modules/@oh-my-pi/pi-natives-linux-x64"
+native_file="$(jq -er '.main | ltrimstr("./") | select(test("^pi_natives\\.linux-x64(?:-baseline)?\\.node$"))' \
+  "$native_dir/package.json")"
+cp "$native_dir/$native_file" "packages/natives/native/$native_file"
 
 # Bound independently from the 50-minute workflow deadline so a stalled upstream suite leaves
 # enough time for the always-run droplet teardown.

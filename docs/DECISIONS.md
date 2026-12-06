@@ -946,6 +946,25 @@ published v0.7.6 remains qualified on v18.8.9.
 
 ---
 
+**Engineering baseline update (2026-12-06):** Pin mainline v19.4.6
+(`e8c09171198f8efaff4aefd54c8ce892a529b742`, tree
+`e9f2acde2288796675e4d878fdb9d7f2d7542563`) and embed the client from the same source.
+The agent and wire packages advance to `19.4.6`; collab-web stays `16.3.6` and the
+gateway stays on Bun `1.4.5`. Registry v1, `collab.autoStart`, discovery and query
+endpoints, `COLLAB_PROTO` 3, and the relay envelope are unchanged. The OMP daemon
+touch broker is not part of the registry. Rewind rotates the collaboration
+generation from v19.2.0 onward, using the existing revocation contract.
+
+Keep the `18.1.20` minimum, the older-host renderers, and the client boundaries
+for redacted capability errors, bounded relay recovery, and first-party assets.
+Record exact official native tarball and binary digests under the new pin; the
+Windows x64 addon now omits `-baseline`. The canary's Linux rewind and Windows
+publication failures were harness artifacts fixed in #703; the pull-request
+canary at `108371f8` (run 47678502596) passed every Linux and supported Windows
+stage on 19.4.6. This is an engineering pin, not a release qualification.
+
+---
+
 **Engineering baseline update (2026-11-23):** Pin published mainline v19.1.1
 (`31ffee513f27a01bba7d4dfbe12bae239cdc646a`, tree
 `3f27b6346d6319234bcd91d8148c15d077cea436`). `scripts/upstream-pins.ts` derives

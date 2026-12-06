@@ -102,6 +102,24 @@ afterAll(() => {
   restoreDomGlobals();
 });
 
+test("announces thinking disclosure state and reveals the text only when expanded", async () => {
+  const text = "Thinking through the compatibility check";
+  const entry: SessionEntry = {
+    id: "thinking", parentId: null, timestamp: "2026-08-01T00:00:00.000Z", type: "message",
+    message: {
+      role: "assistant", model: "test/model", usage: USAGE, stopReason: "stop", timestamp: 0,
+      content: [{ type: "thinking", thinking: text }],
+    },
+  };
+  const { root } = await mountTranscript(transcriptProps([entry]));
+  const toggle = query(root, "tr-think-head")!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(textOf(root)).not.toContain(text);
+  await click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(textOf(root)).toContain(text);
+});
+
 describe("transcript windowing", () => {
   test("renders only the tail of a long transcript behind a Show earlier control", async () => {
     const { root } = await mountTranscript(transcriptProps(userEntries(460)));

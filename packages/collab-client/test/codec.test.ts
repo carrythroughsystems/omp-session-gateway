@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import * as wire from "@oh-my-pi/pi-wire";
 import { importRoomKey, open, seal } from "../upstream/src/lib/codec";
-import { formatCollabLink, packEnvelope, parseCollabLink, rewriteEnvelopePeer, unpackEnvelope } from "../upstream/src/lib/link";
+import { decodeBase64Url, encodeBase64Url, formatCollabLink, packEnvelope, parseCollabLink, rewriteEnvelopePeer, unpackEnvelope } from "../upstream/src/lib/link";
 import { asStrictBytes } from "../upstream/src/vendor/pi-utils/bytes";
 
 describe("upstream wire and pure byte helper", () => {
@@ -42,6 +42,14 @@ describe("upstream wire and pure byte helper", () => {
     }
   });
 
+  test("decrypts the upstream coding-agent interop vector", async () => {
+    const key = await importRoomKey(decodeBase64Url("AAcOFRwjKjE4P0ZNVFtiaXB3foWMk5qhqK-2vcTL0tk")!);
+    const sealed = decodeBase64Url(
+      "m0PA1QNfpOGtl_iq1yfKhoux0moFN_WQtCExumBVOWKeHFY_yx7T4s3B5YFUSn6Dc9aAyVsjIjPQXLxqsg8_UQiZ9Q",
+    )!;
+    expect(await open(key, sealed)).toEqual({ t: "hello", proto: 1, name: "vector" });
+  });
+
   test("round-trips offset encrypted health and acknowledgement frames", async () => {
     const raw = new Uint8Array(40).fill(1).subarray(4, 36);
     const key = await importRoomKey(raw);
@@ -69,5 +77,25 @@ describe("upstream wire and pure byte helper", () => {
       expect(Object.hasOwn(parsed, "writeToken")).toBe(writeToken !== undefined);
       expect(parsed.writeToken).toEqual(writeToken);
     }
+  });
+
+  test("rejects invalid relay, key, and wrapper inputs without echoing capability text", () => {
+    const room = "synthetic-room";
+    const key = new Uint8Array(32).fill(23);
+    const secret = encodeBase64Url(key);
+    const invalidRelay = `wss://bad relay/r/${room}.${secret}`;
+    expect(parseCollabLink(invalidRelay)).toEqual({ error: "Invalid collaboration link" });
+    expect(() => formatCollabLink(invalidRelay, room, key)).toThrow(/^Invalid relay URL$/);
+    expect(parseCollabLink(`ws://relay.example/r/${room}#${secret}`)).toEqual({
+      error: "relay link must be wss:// (plain ws:// is only allowed for localhost)",
+    });
+    for (const length of [16, 40]) {
+      expect(parseCollabLink(`${room}#${encodeBase64Url(new Uint8Array(length).fill(23))}`)).toEqual({
+        error: "Collab link key must be 32 (view) or 48 (full) base64url bytes",
+      });
+    }
+    expect(parseCollabLink(`https://web.example/collab/#${invalidRelay}`)).toEqual({
+      error: "Collab link must contain a /r/<roomId> path",
+    });
   });
 });
