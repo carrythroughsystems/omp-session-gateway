@@ -1015,7 +1015,8 @@ stays bound to its recorded v18.18.0 qualification.
 [`c1ae78e924`](https://github.com/can1357/oh-my-pi/commit/c1ae78e924), shipped in OMP 19.2.0,
 makes `/branch` rewind into a new session file and adds `in a new session` to the status.
 The POSIX canary requires the same instance at the next generation on that status, with old
-View and Control queries refused or gone and the rewound prompts absent from a fresh View.
+View and Control queries refused or gone. The trailing prompts the status says were dropped
+must be absent from a fresh View, and earlier prompts must remain.
 The unsuffixed status still requires the same instance and generation. No registry contract
 or release qualification changes.
 

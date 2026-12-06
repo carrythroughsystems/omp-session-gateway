@@ -280,13 +280,13 @@ describe("lifecycle evidence", () => {
     ], marker)).toBe(false);
   });
 
-  test("distinguishes complete in-place and new-session rewind statuses", () => {
-    for (const status of [
-      "Rewound to selected point", "Rewound 1 turn", "Rewound 2 turns", "Rewound 10 turns",
-      "✓ Rewound 100 turns", "✔ Rewound to selected point",
-    ]) {
-      expect(hasRewindConfirmation(`header\n  ${status}  \nfooter`)).toBe("in-place");
-      expect(hasRewindConfirmation(`header\n  ${status} in a new session  \nfooter`)).toBe("new-session");
+  test("distinguishes complete rewind statuses and reads the new session's dropped turn count", () => {
+    for (const [status, droppedTurns] of [
+      ["Rewound to selected point", 0], ["Rewound 1 turn", 1], ["Rewound 2 turns", 2], ["Rewound 10 turns", 10],
+      ["✓ Rewound 100 turns", 100], ["✔ Rewound to selected point", 0],
+    ] as const) {
+      expect(hasRewindConfirmation(`header\n  ${status}  \nfooter`)).toEqual({ kind: "in-place" });
+      expect(hasRewindConfirmation(`header\n  ${status} in a new session  \nfooter`)).toEqual({ kind: "new-session", droppedTurns });
     }
   });
 

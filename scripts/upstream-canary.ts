@@ -152,11 +152,15 @@ export function hasCanaryPrompt(entries: readonly unknown[], marker: string): bo
   });
 }
 
+type RewindConfirmation =
+  | { readonly kind: "in-place" }
+  | { readonly kind: "new-session"; readonly droppedTurns: number };
+
 /** Only the complete status line proves a rewind; a selected prompt or old transcript does not. */
-export function hasRewindConfirmation(pane: string): "in-place" | "new-session" | undefined {
-  const match = /^\s*(?:[✓✔]\s+)?Rewound (?:to selected point|1 turn|(?:[2-9]|[1-9]\d+) turns)( in a new session)?\s*$/mu.exec(pane);
+export function hasRewindConfirmation(pane: string): RewindConfirmation | undefined {
+  const match = /^\s*(?:[✓✔]\s+)?Rewound (?:to selected point|(1) turn|([2-9]|[1-9]\d+) turns)( in a new session)?\s*$/mu.exec(pane);
   if (match === null) return undefined;
-  return match[1] === undefined ? "in-place" : "new-session";
+  return match[3] === undefined ? { kind: "in-place" } : { kind: "new-session", droppedTurns: Number(match[1] ?? match[2] ?? 0) };
 }
 
 function quote(value: string): string {
@@ -505,27 +509,29 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
       stage = "fork";
       const earlierMarker = `upstream-canary-earlier-${crypto.randomUUID()}`;
       const laterMarker = `upstream-canary-later-${crypto.randomUUID()}`;
-      submit(host, earlierMarker);
-      await promptSettled(viewGuest, earlierMarker);
-      submit(host, laterMarker);
-      await promptSettled(viewGuest, laterMarker);
+      const markers = [earlierMarker, laterMarker];
+      for (const marker of markers) {
+        submit(host, marker);
+        await promptSettled(viewGuest, marker);
+      }
       // Stock /fork immediately copies the session; it does not open a message selector.
       viewGuest = await rotate("/fork");
-      if (!hasCanaryPrompt(viewGuest.getSnapshot().entries, earlierMarker)
-        || !hasCanaryPrompt(viewGuest.getSnapshot().entries, laterMarker)) throw new CanaryFailure("fork history missing");
+      const forkEntries = viewGuest.getSnapshot().entries;
+      if (!markers.every(marker => hasCanaryPrompt(forkEntries, marker))) throw new CanaryFailure("fork history missing");
 
       stage = "branch-rewind";
       submit(host, "/branch");
       await waitFor(() => paneMatches(host, pane => /^\s*↶ Rewind · pick the point to continue from\s*$/mu.test(pane)), 10_000, "rewind selector timed out");
       closeGuests();
       keys(host, "Up", "Enter");
-      let confirmation: ReturnType<typeof hasRewindConfirmation>;
+      let confirmation: RewindConfirmation | undefined;
       await waitFor(() => paneMatches(host, pane => {
         confirmation = hasRewindConfirmation(pane);
         return confirmation !== undefined;
       }), 10_000, "rewind confirmation timed out");
-      const rotated = confirmation === "new-session";
-      if (rotated) {
+      const droppedTurns = confirmation?.kind === "new-session" ? confirmation.droppedTurns : undefined;
+      if (droppedTurns !== undefined) {
+        if (droppedTurns < 1 || droppedTurns > markers.length) throw new CanaryFailure("unexpected rewind turn count");
         const previous = entry;
         const previousGeneration = generation;
         await waitForRotation(previous, previousGeneration);
@@ -537,9 +543,13 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
           || rewound.value.generation !== generation) throw new CanaryFailure("rewind identity or generation changed");
       }
       viewGuest = await currentView();
-      if (rotated) {
+      if (droppedTurns !== undefined) {
+        // Up steps across replies too, so one step need not remove both fixture prompts.
+        const retained = markers.length - droppedTurns;
         const entries = viewGuest.getSnapshot().entries;
-        if (hasCanaryPrompt(entries, earlierMarker) || hasCanaryPrompt(entries, laterMarker)) throw new CanaryFailure("rewound prompts remain");
+        if (markers.some((marker, index) => hasCanaryPrompt(entries, marker) !== (index < retained))) {
+          throw new CanaryFailure("rewound transcript mismatch");
+        }
       }
       // A new exact prompt proves Home/kill-to-end cleared the draft restored by the rewind.
       resumeMarker = `upstream-canary-resume-${crypto.randomUUID()}`;
