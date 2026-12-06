@@ -907,15 +907,17 @@ describe("notification service worker", () => {
     expect((await registration.getNotifications()).map(notification => notification.data)).toEqual(keep);
   });
 
-  test("a push closes the same tag's legacy stop notice before showing attention", async () => {
+  test("a push closes the same tag's legacy stop notice and alerts for the attention", async () => {
     shownNotifications.length = 0;
     const tag = `omp-attention-${attentionData.instanceId}`;
     await registration.showNotification("Previously displayed notice", { tag, data: legacyStopData });
     const legacy = shownNotifications.at(-1)!;
     const showNotification = registration.showNotification;
+    const renotify: unknown[] = [];
     registration.showNotification = async (title, options) => {
-      // The platform would otherwise close the old notice as a silent replacement.
+      // The platform would otherwise replace the old notice silently.
       expect(legacy.closed).toBeTrue();
+      renotify.push((options as { renotify?: unknown } | undefined)?.renotify);
       await showNotification(title, options);
     };
     try {
@@ -923,6 +925,7 @@ describe("notification service worker", () => {
     } finally {
       registration.showNotification = showNotification;
     }
+    expect(renotify).toEqual([true]);
     expect((await registration.getNotifications({ tag })).map(notification => notification.data)).toEqual([attentionData]);
   });
 

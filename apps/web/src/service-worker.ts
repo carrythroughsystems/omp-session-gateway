@@ -70,7 +70,7 @@ worker.addEventListener("message", event => {
   try {
     const snapshot = parseFleetReconcileMessage(message);
     event.waitUntil(serialize(async () => {
-      const displayed = pruneAndDescribeNotifications(await worker.registration.getNotifications());
+      const { displayed } = pruneAndDescribeNotifications(await worker.registration.getNotifications());
       const reduction = reduceFleetReconcile(await store.read(), snapshot, displayed, Date.now());
       await store.write(reduction.state);
       await executeEffects(reduction.effects);
@@ -105,23 +105,31 @@ function matchesRequest(notification: Notification, requestId: string): boolean 
   return parseNotificationData(notification.data)?.requestId === requestId;
 }
 
-function pruneAndDescribeNotifications(notifications: readonly Notification[]): FleetDisplayedNotification[] {
+function isPreUpgradeStopNotice(data: unknown): boolean {
+  return data !== null && typeof data === "object" && "type" in data && data.type === "activity_stop" &&
+    "version" in data && (data.version === 2 || data.version === 3);
+}
+
+/** Closes stop notices left by the pre-upgrade worker and reports whether it closed any. */
+function pruneAndDescribeNotifications(notifications: readonly Notification[]): { displayed: FleetDisplayedNotification[]; pruned: boolean } {
   const displayed: FleetDisplayedNotification[] = [];
+  let pruned = false;
   for (const notification of notifications) {
     const data: unknown = notification.data;
-    // Close a pre-upgrade notice before a new request can silently replace it on the same tag.
-    if (data !== null && typeof data === "object" && "type" in data && data.type === "activity_stop" &&
-        "version" in data && (data.version === 2 || data.version === 3)) {
+    if (isPreUpgradeStopNotice(data)) {
       notification.close();
+      pruned = true;
       continue;
     }
     const intent = parseNotificationData(data);
     if (intent !== undefined) displayed.push({ tag: notification.tag, intent });
   }
-  return displayed;
+  return { displayed, pruned };
 }
 
-async function executeEffects(effects: readonly FleetEffect[], message?: AttentionPushMessage | FleetPushMessage): Promise<void> {
+async function executeEffects(
+  effects: readonly FleetEffect[], message?: AttentionPushMessage | FleetPushMessage, replacesClosedNotice = false,
+): Promise<void> {
   for (const effect of effects) {
     if (effect.kind === "badge") {
       await updateAppBadge(effect.count, effect.complete);
@@ -154,7 +162,8 @@ async function executeEffects(effects: readonly FleetEffect[], message?: Attenti
       icon: "/icon-192.png",
       // Android draws the badge as a silhouette in the status bar: it has to be transparent.
       badge: "/badge-96.png",
-      renotify: effect.renotify,
+      // The platform can still hold a just-closed notice on this tag; alert rather than replace it silently.
+      renotify: effect.renotify || replacesClosedNotice,
       ...(message.body === undefined ? {} : { body: message.body }),
       data: {
         version: message.version,
@@ -181,14 +190,14 @@ worker.addEventListener("push", event => {
   } catch { return; }
   event.waitUntil(serialize(async () => {
     const tag = fleetNotificationTag(message.version === FLEET_PUSH_VERSION ? message.source : undefined, message.instanceId);
-    const displayed = pruneAndDescribeNotifications(await worker.registration.getNotifications({ tag }));
+    const { displayed, pruned } = pruneAndDescribeNotifications(await worker.registration.getNotifications({ tag }));
     const state = await store.read();
     const reduction = message.version === FLEET_PUSH_VERSION
       ? reduceFleetPush(state, message, displayed, Date.now())
       : reduceLegacyPush(state, message, displayed, Date.now());
     // Persist tombstones before closing: a killed worker cannot resurrect an overtaken attention.
     await store.write(reduction.state);
-    await executeEffects(reduction.effects, message);
+    await executeEffects(reduction.effects, message, pruned);
   }));
 });
 
