@@ -29,6 +29,23 @@ jobs:
         # 35724118336 lost a diagnosis exactly that way. Keep assertions and the 25-minute job cap,
         # without retries.
         run: bun test --timeout 30000 apps/gateway/test/config.test.ts apps/gateway/test/omp-registry.test.ts apps/gateway/test/service.test.ts apps/gateway/test/diagnostics.test.ts
+      - name: Record service evidence
+        # A failed readiness wait leaves nothing behind: install rolls the service back before the
+        # step ends, and the gateway's own log is POSIX-only. Run 47699130072 failed the 4318
+        # reinstall below that way once in about 300 runs, with no cause left to read. Windows
+        # keeps its own record instead: Task Scheduler's operational log names every launch,
+        # ignored launch and exit of the task, and process auditing times every bun and PowerShell
+        # start and exit. Neither is read back unless a step fails, and no command line is printed.
+        shell: pwsh
+        run: |
+          (Get-Date).ToUniversalTime().ToString("o") | Set-Content -LiteralPath "$env:RUNNER_TEMP\service-evidence-since"
+          & wevtutil.exe set-log Microsoft-Windows-TaskScheduler/Operational /enabled:true /quiet:true
+          if ($LASTEXITCODE -ne 0) { throw "could not enable the Task Scheduler operational log" }
+          # Process Creation and Process Termination, by GUID so the runner's locale cannot matter.
+          foreach ($subcategory in @("{0CCE922B-69AE-11D9-BED3-505054503030}", "{0CCE922C-69AE-11D9-BED3-505054503030}")) {
+            & auditpol.exe /set /subcategory:"$subcategory" /success:enable | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "could not enable process auditing" }
+          }
       - name: Install and start current-user task
         run: bun apps/gateway/src/cli.ts install --origin https://gateway.example.ts.net --allow allowed@example.com
       - name: Verify active service
@@ -221,6 +238,33 @@ jobs:
           } finally {
             & net.exe user $user /delete | Out-Null
           }
+      - name: Report service evidence
+        if: failure()
+        shell: pwsh
+        run: |
+          $since = [datetime]::Parse((Get-Content -LiteralPath "$env:RUNNER_TEMP\service-evidence-since" -ErrorAction Stop),
+            [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::RoundtripKind)
+          Write-Host "== Task Scheduler events for OMP Session Gateway (UTC)"
+          Get-WinEvent -FilterHashtable @{ LogName = "Microsoft-Windows-TaskScheduler/Operational"; StartTime = $since } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -like "*OMP Session Gateway*" } | Sort-Object TimeCreated |
+            ForEach-Object { "{0:HH:mm:ss.fff} {1} {2}" -f $_.TimeCreated.ToUniversalTime(), $_.Id, ($_.Message -split "`r?`n")[0] }
+          Write-Host "== bun, powershell and schtasks starts and exits (UTC)"
+          Get-WinEvent -FilterHashtable @{ LogName = "Security"; Id = 4688, 4689; StartTime = $since } -ErrorAction SilentlyContinue |
+            Sort-Object TimeCreated | ForEach-Object {
+              $data = @{}
+              foreach ($item in ([xml]$_.ToXml()).Event.EventData.Data) { $data[$item.Name] = $item.'#text' }
+              $name = if ($_.Id -eq 4688) { $data.NewProcessName } else { $data.ProcessName }
+              if ($name -match '\\(bun|powershell|schtasks)\.exe$') {
+                if ($_.Id -eq 4688) {
+                  "{0:HH:mm:ss.fff} start {1} pid={2} parent={3}" -f $_.TimeCreated.ToUniversalTime(), $Matches[1], [Convert]::ToInt64($data.NewProcessId, 16), [Convert]::ToInt64($data.ProcessId, 16)
+                } else {
+                  "{0:HH:mm:ss.fff} exit  {1} pid={2} status={3}" -f $_.TimeCreated.ToUniversalTime(), $Matches[1], [Convert]::ToInt64($data.ProcessId, 16), $data.Status
+                }
+              }
+            }
+          Write-Host "== Application errors and warnings (UTC)"
+          Get-WinEvent -FilterHashtable @{ LogName = "Application"; Level = 1, 2, 3; StartTime = $since } -ErrorAction SilentlyContinue |
+            Sort-Object TimeCreated | ForEach-Object { "{0:HH:mm:ss.fff} {1} {2} {3}" -f $_.TimeCreated.ToUniversalTime(), $_.ProviderName, $_.Id, ($_.Message -split "`r?`n")[0] }
 
   # Native aarch64 coverage for the repository's own suites and for the pinned mainline OMP source.
   #
