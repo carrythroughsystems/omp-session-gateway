@@ -52,6 +52,42 @@ describe("tool result image safety", () => {
 });
 
 describe("tool renderers across supported OMP releases", () => {
+  test("renders GitLab merge request checkouts and pipeline job failures as cards", () => {
+    const repo = "group/project";
+    const mr = "https://gitlab.example/group/project/-/merge_requests/42";
+    const checkout = render({
+      name: "gitlab", args: { op: "mr_checkout", repo, mr },
+      result: { content: [], details: { checkouts: [{ mrIid: 42, branch: "fix-ci", reused: true }] } },
+    });
+    expect(checkout).toContain('<span class="tv-row-key">!42</span>');
+    expect(checkout).toContain("fix-ci");
+    expect(checkout).toContain("reused");
+    const watch = render({
+      name: "gitlab", args: { op: "pipeline_watch", repo, mr },
+      result: { content: [], details: { watch: {
+        repo, pipelineId: 123, status: "failed",
+        jobs: [{ id: 17, stage: "verify", name: "lint", status: "failed" }],
+        failedLogs: [{ jobId: 17, stage: "verify", jobName: "lint", tail: "Formatting check failed" }],
+      } } },
+    });
+    expect(watch).toContain("!42 pipeline");
+    expect(watch).toContain("pipeline #123");
+    expect(watch).toContain('class="tv-err-text">✕');
+    expect(watch).toContain("Formatting check failed");
+  });
+
+  test("shows checkout notices even without a diff, for single edits and batch files", () => {
+    const notice = "Edited worktree: preview (session: main)";
+    const checkout = { path: "/repo/linked/lesson.txt", checkoutNotice: notice };
+    const local = { path: "/repo/local.txt", diff: "-before\n+after" };
+    for (const details of [checkout, { perFileResults: [local, checkout] }]) {
+      const html = render({ name: "edit", result: { content: [], details } });
+      expect(html).toContain("lesson.txt");
+      expect(html).toContain(notice);
+    }
+    expect(render({ name: "edit", result: { content: [], details: local } })).not.toContain(notice);
+  });
+
   test("renders HTML-form answers and selected-option notes without mounting HTML", () => {
     const html = render({
       name: "ask",

@@ -1,14 +1,14 @@
 {
   "$schema": "./schemas/upstream-lock.schema.json",
   "status": "pinned-main",
-  "observedAt": "2026-11-23",
+  "observedAt": "2026-12-06",
   "repository": "https://github.com/can1357/oh-my-pi",
-  "tag": "v19.1.1",
-  "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
-  "packageVersion": "19.1.1",
+  "tag": "v19.4.6",
+  "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+  "packageVersion": "19.4.6",
   "packageVersions": {
-    "@oh-my-pi/pi-coding-agent": "19.1.1",
-    "@oh-my-pi/pi-wire": "19.1.1",
+    "@oh-my-pi/pi-coding-agent": "19.4.6",
+    "@oh-my-pi/pi-wire": "19.4.6",
     "@oh-my-pi/collab-web": "16.3.6"
   },
   "bunVersion": "1.4.5",
@@ -30,6 +30,7 @@
     "packages/collab-web/src/lib/client.ts"
   ],
   "notes": [
+    "Baseline moved to published mainline OMP v19.4.6 on 2026-12-06. Registry v1, discovery, collab settings and IPC endpoint naming are unchanged from v19.1.1; the new touch broker is a separate daemon protocol. The collaboration link codec moved into pi-wire without changing COLLAB_PROTO 3, link format or relay envelopes. The host send queue dropped its entry-count cap but remains byte-bounded. Since v19.2.0 rewind branches into a new session and rotates the collaboration generation. The Windows canary publication failures seen since v19.4.2 remain under diagnosis. The verified npm Windows x64 addon is now pi_natives.win32-x64.node; the Darwin arm64 file name is unchanged. Minimum host v18.1.20 and published release qualification are unchanged.",
     "Baseline moved to published mainline OMP v19.1.1 on 2026-11-23. scripts/upstream-pins.ts derives the commit, tree, package versions and both official native pins; registry sha512 integrity and sha1 shasum are verified before hashing, and both native file names are unchanged. Relative to v18.20.0, registry.ts, settings.ts and docs/collab.md are byte-identical; minimum host 18.1.20, registry v1, discovery paths, query shapes, COLLAB_PROTO 3 and the relay envelope remain unchanged. The changes below shipped in v19.1.0; v19.1.1 changes the relevant paths only in docs/extensions.md (extension todo backends) and package versions. Native IPC moves from crates/pi-natives to crates/natives (35d76ddd82) and adds TCP and raw-upgrade primitives (3302a13eed); endpoint.rs, unix.rs and windows.rs are unchanged, and the registry still serves one lines-framed request and response per local connection. The host accepts writer-only resume and deliver-queue guest frames and an optional prompt followUp flag (82e8e939a7), coalesces queued subagent progress per agent id (8e784dd326, 8ef822a102), and re-encodes the session's new agent_pause as the agent_end with isTerminal false and yielded flags that 18.20.0 hosts already sent (loop-end-wire.ts), so guest frames stay compatible. collab-web changes lib/client.ts (failed-welcome rejoin, image and followUp prompts, resume and deliver-queue senders), streaming Markdown, and the bash, resolve and web-search renderers; the embedded client adopts them through its own reviewed refresh recorded in packages/collab-client/upstream/UPSTREAM.json, not through this host pin. The daily canary resolving npm latest passed every Linux stage and every supported Windows stage on 19.0.0, 19.0.1 and 19.1.0 (runs 44577425931, 44779508819, 44923572742 and 45044046190), and the pull-request canary at c945ade8 (run 45122265372) installed 19.1.1 and passed the same stages. This source pin is not a candidate, qualification or installed-byte smoke result; published v0.12.0 and its v18.20.0 qualification remain unchanged.",
     "Baseline moved to published mainline OMP v18.20.0 on 2026-11-13. scripts/upstream-pins.ts derives the commit, tree, package versions and both official native pins; registry sha512 integrity and sha1 shasum are verified before hashing. Relative to v18.18.0, registry.ts, settings.ts, docs/collab.md and native IPC sources are byte-identical; minimum host 18.1.20, registry v1, discovery and relay envelope remain unchanged. Host per-peer backlog shedding adds error.resync and re-hello recovery; select requests add optional approval metadata. collab-web changes lib/client.ts and ask/task rendering, including HTML-form ask results; the embedded client adopts them through its own reviewed refresh recorded in packages/collab-client/upstream/UPSTREAM.json, not through this host pin. Upstream 7027a619a41c1eccdae6a5f07de91c43e2a487e3 changes successful rewind status to Rewound N turns; the canary matcher accepts the counted singular and plural forms as well as the old text. This source pin is not a live canary, candidate, qualification or installed-byte smoke result; published v0.11.0 and its qualification remain unchanged.",
     "Baseline moved to published mainline OMP v18.18.0 on 2026-11-07. scripts/upstream-pins.ts derived the source, package, tree, and native pins from official sources; independent tarball measurements matched registry sha512 integrity and sha1 shasum. Relative to v18.17.0, the complete coding-agent collab subtree, collab-web subtree, native IPC subtree, collaboration commands, extension UI controller, modes/types.ts, docs/collab.md, docs/extensions.md, and wire/index.ts are byte-identical. wire/shell-trace.ts now accepts string | number[] for non-UTF-8 run bytes in bash details.trace. The current embedded v18.12.6 client preserves those JSON arrays but does not consume trace visualization; its bash renderer keeps command, text, images, and status badges. Bash results also gain additive cwd/cdSeparator metadata, and write results may carry touchesNoFiles, which the current client does not consume. Upstream collab-web's asStrictBytes helper is byte-for-byte equivalent in behavior to the embedded codec's local asStrict helper; no codec runtime incompatibility was found. Client provenance and pi-wire remain independently pinned at v18.12.6 for the separate client refresh. Exact-version canary run 42337262675 passed all eleven Linux stages and eight supported Windows stages at gateway 9a3388fd7a96342b1e31989305bf68f6d2958234; three lifecycle stages are intentionally skipped on Windows. This is Tested evidence only; no v18.18.0 release qualification is claimed, and published v0.9.1 retains its v18.17.0 qualification.",
@@ -49,9 +50,9 @@
     "The embedded client keeps its collab-web provenance and npm pi-wire pin at v18.4.2. Upstream collab-web at v18.5.1 differs from v18.4.2 only in its changelog and the transcript/math.ts Markdown performance changes first shipped in v18.4.12; this host-only baseline update does not import them. Client provenance and local modifications remain recorded independently in packages/collab-client/upstream/UPSTREAM.json.",
     "scripts/upstream-pins.ts derived the tag, commit, tree, package versions, and both native pins. The Darwin arm64 native hashes identify the official 18.5.1 npm tarball and its pi_natives.darwin-arm64.node payload; the tarball matched the registry sha512 integrity and sha1 shasum before hashing. These measured source-build inputs are not a qualification result. The script requires every relevant path to exist at the tag: collab settings live in packages/coding-agent/src/collab/settings.ts, and the earlier packages/coding-agent/src/config/settings-schema.ts entry named a file upstream deleted before v18.4.2."
   ],
-  "tree": "3f27b6346d6319234bcd91d8148c15d077cea436",
+  "tree": "e9f2acde2288796675e4d878fdb9d7f2d7542563",
   "darwinArm64Native": {
-    "tarballSha256": "707db13fe015b01589728a44b73c82f03df1deb28ba5704b69649ea9dd5e8fc0",
-    "binarySha256": "c2afb0d332e6f8f04ecd05fafe0b5838ca47c5748a9ed9d150de0a6db67f2cf7"
+    "tarballSha256": "7da24780ea3c74583eddc4f0a14757eddc70d14e16cfb40bafa81a38d7044f20",
+    "binarySha256": "c21ded08f2a875150ee43a6f1a4c43a1727196ce4dfbfbdcfeb790f52d5b7fd0"
   }
 }

@@ -1,59 +1,59 @@
 {
   "repository": "https://github.com/can1357/oh-my-pi",
-  "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
-  "tree": "3f27b6346d6319234bcd91d8148c15d077cea436",
-  "tag": "v19.1.1",
+  "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+  "tree": "e9f2acde2288796675e4d878fdb9d7f2d7542563",
+  "tag": "v19.4.6",
   "package": "@oh-my-pi/collab-web",
   "packageVersion": "16.3.6",
   "sourcePath": "packages/collab-web",
-  "observedAt": "2026-11-23",
+  "observedAt": "2026-12-06",
   "bunVersion": "1.4.4",
   "schemaVersion": 1,
   "additionalSources": [
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "sourcePath": "packages/utils/src/marked.ts",
       "vendoredPath": "src/vendor/pi-utils/marked.ts",
       "blob": "75369d2cdb83f360ade03cafa325858ef631bce6"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "sourcePath": "packages/utils/src/marked/core.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/core.ts",
-      "blob": "49b3e70bdee2b565bce9039f124ca6225a1c6234"
+      "blob": "189a0a6302c552ee9f330918ae3d9a01648e200b"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "sourcePath": "packages/utils/src/marked/inline-closers.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/inline-closers.ts",
       "blob": "89e2b6d39dfb1be641fcacc0dbdc5df113b2d86f"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "sourcePath": "packages/utils/src/marked/inline-text.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/inline-text.ts",
       "blob": "f2072e9036048ef86d479cf2336336e7f893329b"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "sourcePath": "packages/utils/src/marked-list.ts",
       "vendoredPath": "src/vendor/pi-utils/marked-list.ts",
       "blob": "f7fd8fb4ab5147576345f9427f9b8c05c4bf7fd0"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "sourcePath": "packages/utils/src/math-delimiters.ts",
       "vendoredPath": "src/vendor/pi-utils/math-delimiters.ts",
       "blob": "dd0dcbb7fe62d1159f51150bc2d3fdad2ed8bc4f"
@@ -62,17 +62,49 @@
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/bytes.ts",
       "vendoredPath": "src/vendor/pi-utils/bytes.ts",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "blob": "2e003975f10be65ceed83e73b5999ce6ba0160b0"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.1.1",
-      "commit": "31ffee513f27a01bba7d4dfbe12bae239cdc646a",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
       "sourcePath": "packages/utils/src/spill-url.ts",
       "vendoredPath": "src/vendor/pi-utils/spill-url.ts",
       "blob": "75450326e7996342ef48164664f06a8842558396"
+    },
+    {
+      "package": "@oh-my-pi/pi-utils",
+      "sourcePath": "packages/utils/src/aes-gcm.ts",
+      "vendoredPath": "src/vendor/pi-utils/aes-gcm.ts",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "blob": "60b17996502d1c223c61e83335c14a502f260881"
+    },
+    {
+      "package": "@oh-my-pi/pi-utils",
+      "sourcePath": "packages/utils/src/view-split.ts",
+      "vendoredPath": "src/vendor/pi-utils/view-split.ts",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "blob": "06374aeb82adadbe0b4536e9cf463b16b9058feb"
+    },
+    {
+      "package": "@oh-my-pi/pi-utils",
+      "sourcePath": "packages/utils/src/json.ts",
+      "vendoredPath": "src/vendor/pi-utils/json.ts",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "blob": "f518884e6b9ac47f00b96a7d4cc18260a60f7c27"
+    },
+    {
+      "package": "@oh-my-pi/pi-utils",
+      "sourcePath": "packages/utils/src/format.ts",
+      "vendoredPath": "src/vendor/pi-utils/format.ts",
+      "packageVersion": "19.4.6",
+      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "blob": "8d17572ce10a90a7b4c08d135577cfaab1c61842"
     }
   ],
   "excludedEntrypoints": [
@@ -255,7 +287,7 @@
       },
       {
         "id": "bounded-room-recovery",
-        "purpose": "Bound relay-room replacement to six transport retries; adapt upstream's separate three-rejoin budget to the gateway's per-transport welcome state; an in-place resync rejoin keeps upstream's once-welcomed error handling, so a late reply to a frame sent before the shed stays a notice.",
+        "purpose": "Bound relay-room replacement to six transport retries and report each scheduled delay; adapt upstream's separate three-rejoin budget to the gateway's per-transport welcome state; an in-place resync rejoin keeps upstream's once-welcomed error handling, so a late reply to a frame sent before the shed stays a notice.",
         "files": [
           "src/lib/client.ts",
           "src/lib/socket.ts"
@@ -286,8 +318,8 @@
             "case": "rejoins a joined guest whose later welcome fails to apply, without applying any of it"
           }
         ],
-        "upstreamStatus": "gateway-specific; not supplied by the pinned upstream client",
-        "removeWhen": "Upstream bounds recovery and preserves terminal initial-room failures."
+        "upstreamStatus": "Upstream now uses pi-wire RelayRetry, which does not expose the scheduled retry delay.",
+        "removeWhen": "Upstream bounds recovery, reports the scheduled delay and preserves terminal initial-room failures."
       },
       {
         "id": "legacy-tool-registry",
@@ -302,7 +334,7 @@
             "case": "keeps rendering the hub-family tools that older supported hosts emit"
           }
         ],
-        "upstreamStatus": "gateway-specific; not supplied by the pinned upstream client",
+        "upstreamStatus": "Upstream adds GitLab rendering but still omits the legacy hub-family registry names.",
         "removeWhen": "Minimum supported host no longer emits these names."
       },
       {
@@ -360,7 +392,7 @@
             "case": "embedded active ask matches the original 3d shell interaction"
           }
         ],
-        "upstreamStatus": "gateway-specific; not supplied by the pinned upstream client",
+        "upstreamStatus": "Upstream shares the AES-GCM implementation but its seal signature accepts only WireFrame, not gateway health frames.",
         "removeWhen": "Upstream supplies the same health and acknowledged-response contract."
       },
       {
@@ -380,7 +412,7 @@
             "case": "drops every mutating frame after a read-only welcome"
           }
         ],
-        "upstreamStatus": "gateway-specific; not supplied by the pinned upstream client",
+        "upstreamStatus": "Upstream delegates links to the pi-wire codec, which sets writeToken to undefined on View results rather than omitting it.",
         "removeWhen": "Upstream typechecks under the gateway exact-optional configuration."
       },
       {
@@ -393,9 +425,13 @@
           {
             "file": "packages/collab-client/test/socket.test.ts",
             "case": "never reflects a malformed capability in parser errors"
+          },
+          {
+            "file": "packages/collab-client/test/codec.test.ts",
+            "case": "rejects invalid relay, key, and wrapper inputs without echoing capability text"
           }
         ],
-        "upstreamStatus": "gateway-specific; not supplied by the pinned upstream client",
+        "upstreamStatus": "Upstream re-exports the pi-wire codec, whose malformed link and invalid relay errors include the input.",
         "removeWhen": "Upstream errors no longer include capability input."
       },
       {
@@ -404,15 +440,20 @@
         "files": [
           "src/components/shell/ask-recommendation.ts",
           "src/app.tsx",
-          "src/components/shell/Composer.tsx"
+          "src/components/shell/Composer.tsx",
+          "src/components/shell/AskOptions.tsx"
         ],
         "proof": [
           {
             "file": "packages/collab-client/test/composer.test.ts",
             "case": "finds an explicit recommendation on the matching active option"
+          },
+          {
+            "file": "packages/collab-client/test/composer.test.ts",
+            "case": "keeps the recommended option and confirms the choice only on Send in the embed"
           }
         ],
-        "upstreamStatus": "gateway-specific; not supplied by the pinned upstream client",
+        "upstreamStatus": "Upstream factors select buttons into AskOptions but does not show the active recommendation.",
         "removeWhen": "Upstream exposes equivalent recommendation metadata in the active composer."
       },
       {
@@ -421,6 +462,7 @@
         "files": [
           "src/app.tsx",
           "src/components/shell/Composer.tsx",
+          "src/components/shell/AskOptions.tsx",
           "src/components/shell/shell.css"
         ],
         "proof": [
@@ -431,9 +473,13 @@
           {
             "file": "apps/web/e2e/client-refresh.e2e.ts",
             "case": "client refresh ${mode} at ${viewport.width}x${viewport.height}"
+          },
+          {
+            "file": "packages/collab-client/test/composer.test.ts",
+            "case": "keeps the recommended option and confirms the choice only on Send in the embed"
           }
         ],
-        "upstreamStatus": "gateway-specific; not supplied by the pinned upstream client",
+        "upstreamStatus": "Upstream AskOptions submits immediately on selection; embedded selection and confirmation remain separate.",
         "removeWhen": "Upstream embedding preserves ordinary drafts, photos, scroll and Show earlier across Ask transitions."
       },
       {
@@ -497,12 +543,15 @@
       },
       {
         "id": "pure-helper-imports",
-        "purpose": "Use eight exact pure pi-utils helper files instead of installing pi-utils or pi-natives.",
+        "purpose": "Use twelve exact pure pi-utils helper files instead of installing pi-utils or pi-natives.",
         "files": [
           "src/lib/codec.ts",
           "src/components/transcript/Markdown.tsx",
           "src/components/transcript/math.ts",
-          "src/tool-render/tools/bash.tsx"
+          "src/tool-render/tools/bash.tsx",
+          "src/tool-render/tools/eval.tsx",
+          "src/tool-render/tools/todo.tsx",
+          "src/tool-render/util.ts"
         ],
         "proof": [
           {
@@ -516,6 +565,22 @@
         ],
         "upstreamStatus": "upstream source copied exactly; only consumer import paths are local",
         "removeWhen": "Upstream publishes a browser-only helper package without the native closure."
+      },
+      {
+        "id": "no-omp-stats-theme",
+        "purpose": "Keep the local theme store and toggle so the embedded runtime does not depend on omp-stats.",
+        "files": [
+          "src/lib/theme.ts",
+          "src/components/shell/ThemeToggle.tsx"
+        ],
+        "proof": [
+          {
+            "file": "packages/collab-client/test/vendor-provenance.test.ts",
+            "case": "keeps export, trace, native and artwork entrypoints outside the live bundle"
+          }
+        ],
+        "upstreamStatus": "Upstream moved both the theme store and the toggle to omp-stats client imports.",
+        "removeWhen": "Upstream offers equivalent theme controls without importing omp-stats."
       },
       {
         "id": "live-tail-epoch",

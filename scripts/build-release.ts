@@ -88,8 +88,8 @@ interface RuntimeLicenseMetadata {
 
 export const RUNTIME_LICENSES: Readonly<Record<string, RuntimeLicenseMetadata>> = {
   "@oh-my-pi/pi-wire": {
-    version: "19.1.1",
-    source: "https://github.com/can1357/oh-my-pi/tree/v19.1.1/packages/wire",
+    version: "19.4.6",
+    source: "https://github.com/can1357/oh-my-pi/tree/v19.4.6/packages/wire",
     licenseDeclared: "MIT",
     licenseConcluded: "MIT",
     copyrightText: "Copyright (c) 2025-2026 Can Bölük\nCopyright (c) 2026 Stencil Labs, Inc.",
@@ -193,8 +193,8 @@ export const RUNTIME_LICENSES: Readonly<Record<string, RuntimeLicenseMetadata>> 
     licensePath: "licenses/runtime/jws/LICENSE",
   },
   katex: {
-    version: "0.18.5",
-    source: "https://github.com/KaTeX/KaTeX/tree/v0.18.5",
+    version: "0.19.1",
+    source: "https://github.com/KaTeX/KaTeX/tree/v0.19.1",
     licenseDeclared: "MIT",
     licenseConcluded: "MIT",
     copyrightText: "Copyright (c) 2013-2020 Khan Academy and other contributors",
@@ -249,8 +249,8 @@ export const RUNTIME_LICENSES: Readonly<Record<string, RuntimeLicenseMetadata>> 
     licensePath: "licenses/runtime/web-push/LICENSE",
   },
   "lucide-react": {
-    version: "1.31.0",
-    source: "https://github.com/lucide-icons/lucide/tree/1.31.0/packages/lucide-react",
+    version: "1.88.0",
+    source: "https://github.com/lucide-icons/lucide/tree/1.88.0/packages/lucide-react",
     licenseDeclared: "ISC",
     licenseConcluded: "ISC AND MIT",
     copyrightText:
@@ -258,24 +258,24 @@ export const RUNTIME_LICENSES: Readonly<Record<string, RuntimeLicenseMetadata>> 
     licensePath: "licenses/runtime/lucide-react/LICENSE",
   },
   react: {
-    version: "19.2.7",
-    source: "https://github.com/facebook/react/tree/6117d7cca4906492c51fe6a03381e35adfd86e7d/packages/react",
+    version: "19.3.1",
+    source: "https://github.com/facebook/react/tree/61aa00df822d0eb76d0362eb8b6fdd3527693efe/packages/react",
     licenseDeclared: "MIT",
     licenseConcluded: "MIT",
     copyrightText: "Copyright (c) Meta Platforms, Inc. and affiliates.",
     licensePath: "licenses/runtime/react/LICENSE",
   },
   "react-dom": {
-    version: "19.2.7",
-    source: "https://github.com/facebook/react/tree/6117d7cca4906492c51fe6a03381e35adfd86e7d/packages/react-dom",
+    version: "19.3.1",
+    source: "https://github.com/facebook/react/tree/61aa00df822d0eb76d0362eb8b6fdd3527693efe/packages/react-dom",
     licenseDeclared: "MIT",
     licenseConcluded: "MIT",
     copyrightText: "Copyright (c) Meta Platforms, Inc. and affiliates.",
     licensePath: "licenses/runtime/react-dom/LICENSE",
   },
   scheduler: {
-    version: "0.27.0",
-    source: "https://github.com/facebook/react/tree/861811347b8fa936b4a114fc022db9b8253b3d86/packages/scheduler",
+    version: "0.28.0",
+    source: "https://github.com/facebook/react/tree/1d34f91dfde6bba84d08b683aaba164c7194dacb/packages/scheduler",
     licenseDeclared: "MIT",
     licenseConcluded: "MIT",
     copyrightText: "Copyright (c) Meta Platforms, Inc. and affiliates.",

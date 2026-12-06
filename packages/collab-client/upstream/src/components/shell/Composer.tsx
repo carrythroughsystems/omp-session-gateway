@@ -9,6 +9,7 @@ import {
 	preparePhotoAttachment,
 	type PreparedPhoto,
 } from "../../lib/photo-attachment";
+import { AskOptions } from "./AskOptions";
 import { SpeechInput, useSpeechInput } from "./SpeechInput";
 
 export interface ComposerProps {
@@ -203,93 +204,6 @@ function AskEditor({ disabled, prefill, sending, onSubmit, submitLabel = "Submit
 		</>
 	);
 }
-type SelectRequest = Extract<CollabUiRequest, { kind: "select" }>;
-
-interface SelectAskProps {
-	client: GuestClient;
-	disabled: boolean;
-	embedded: boolean;
-	recommendedIndex: number | undefined;
-	request: SelectRequest;
-	sending: boolean;
-}
-
-function SelectAsk({ client, disabled, embedded, recommendedIndex, request, sending }: SelectAskProps): ReactNode {
-	const initialIndex = request.initialIndex ?? request.checkedIndices?.[0];
-	const [selectedIndex, setSelectedIndex] = useState<number | undefined>(
-		initialIndex !== undefined && initialIndex >= 0 && initialIndex < request.options.length
-			? initialIndex
-			: undefined,
-	);
-	const selected = selectedIndex === undefined ? undefined : request.options[selectedIndex];
-	const selectedLabel =
-		selected === undefined ? undefined : typeof selected === "string" ? selected : selected.label;
-
-	return (
-		<>
-			<div className="sh-ask-options">
-				{request.options.map((option, index) => {
-					const label = typeof option === "string" ? option : option.label;
-					const checked = embedded || sending
-						? selectedIndex === index
-						: request.checkedIndices?.includes(index) ?? false;
-					return (
-						<button
-							key={`${request.reqId}-${index}-${label}`}
-							type="button"
-							className={`sh-ask-option${checked ? " sh-ask-option-checked" : ""}`}
-							aria-pressed={checked}
-							disabled={disabled}
-							onClick={() => {
-								setSelectedIndex(index);
-								if (!embedded) client.sendUiResponse(request.reqId, label);
-							}}
-						>
-							<span
-								className={`sh-ask-option-marker sh-ask-option-marker-${request.selectionMarker ?? "radio"}`}
-								aria-hidden="true"
-							>
-								{embedded ? (
-									checked && <span className="sh-ask-option-marker-dot" />
-								) : request.selectionMarker === "checkbox" ? (
-									checked ? "☑" : "☐"
-								) : checked ? (
-									"◉"
-								) : (
-									"○"
-								)}
-							</span>
-							<span className="sh-ask-option-copy">
-								<span className="sh-ask-option-heading">
-									<span className="sh-ask-option-label">
-										{embedded ? `${index + 1} · ${label}` : label}
-									</span>
-									{index === recommendedIndex && (
-										<span className="sh-ask-option-recommended">Recommended</span>
-									)}
-								</span>
-								{typeof option !== "string" && option.description && (
-									<span className="sh-ask-option-description">{option.description}</span>
-								)}
-							</span>
-						</button>
-					);
-				})}
-			</div>
-			{embedded && (
-				<button
-					type="button"
-					className="sh-btn sh-btn-primary sh-ask-send"
-					disabled={disabled || selectedLabel === undefined}
-					onClick={() => client.sendUiResponse(request.reqId, selectedLabel)}
-				>
-					{sending ? "Sending…" : "Send"}
-				</button>
-			)}
-		</>
-	);
-}
-
 /** Memoized on its snapshot fields, so streaming frames that leave them untouched skip it. */
 export const Composer = memo(function Composer({
 	client,
@@ -506,10 +420,10 @@ export const Composer = memo(function Composer({
 				)}
 				<div className="sh-ask-title">{uiRequest.title}</div>
 				{uiRequest.kind === "select" ? (
-					<SelectAsk
+					<AskOptions
 						key={uiRequest.reqId}
 						disabled={requestDisabled}
-						client={client}
+						onPick={label => client.sendUiResponse(uiRequest.reqId, label)}
 						embedded={embedded}
 						recommendedIndex={recommendedIndex}
 						request={uiRequest}

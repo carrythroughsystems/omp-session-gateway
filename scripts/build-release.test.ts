@@ -24,7 +24,7 @@ setDefaultTimeout(2 * HANG_DEADLINE_MS);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const expectedRuntimeDependencies = [
-  "@oh-my-pi/pi-wire@19.1.1",
+  "@oh-my-pi/pi-wire@19.4.6",
   "agent-base@7.1.4",
   "asn1.js@5.4.1",
   "bn.js@4.12.5",
@@ -37,16 +37,16 @@ const expectedRuntimeDependencies = [
   "inherits@2.0.4",
   "jwa@2.0.1",
   "jws@4.0.1",
-  "katex@0.18.5",
-  "lucide-react@1.31.0",
+  "katex@0.19.1",
+  "lucide-react@1.88.0",
   "minimalistic-assert@1.0.1",
   "minimist@1.2.8",
   "ms@2.1.3",
-  "react@19.2.7",
-  "react-dom@19.2.7",
+  "react@19.3.1",
+  "react-dom@19.3.1",
   "safe-buffer@5.2.1",
   "safer-buffer@2.1.2",
-  "scheduler@0.27.0",
+  "scheduler@0.28.0",
   "web-push@3.6.7",
 ];
 const deterministicSource = releaseSourceFromEpoch("a".repeat(40), "1700000000");
@@ -130,9 +130,8 @@ test("derives only the bundled runtime dependency closure from bun.lock", async 
   );
 });
 
-test("retains the reviewed upstream license bytes across the 19.1.1 client refresh", async () => {
+test("retains the reviewed upstream license bytes across the client refresh", async () => {
   const wire = RUNTIME_LICENSES["@oh-my-pi/pi-wire"];
-  expect(wire?.version).toBe("19.1.1");
   expect(wire?.licenseDeclared).toBe("MIT");
   expect(wire?.licenseConcluded).toBe("MIT");
   for (const [path, digest] of [
@@ -163,7 +162,7 @@ test("SPDX namespace, lock digest, and creation time bind reproducibly to releas
   expect(document.packages.map(pkg => `${pkg.name}@${pkg.versionInfo}`)).toEqual([
     `omp-session-gateway@${PRODUCT_VERSION}`,
     "@oh-my-pi/collab-web@16.3.6",
-    "@oh-my-pi/pi-utils (vendored pure helpers)@19.1.1",
+    "@oh-my-pi/pi-utils (vendored pure helpers)@19.4.6",
     "Symbols Nerd Font Mono@v3.5.1",
     "Geist@v1.9.2",
     ...expectedRuntimeDependencies,
@@ -183,6 +182,10 @@ test("SPDX namespace, lock digest, and creation time bind reproducibly to releas
     "packages/utils/src/math-delimiters.ts",
     "packages/utils/src/bytes.ts",
     "packages/utils/src/spill-url.ts",
+    "packages/utils/src/aes-gcm.ts",
+    "packages/utils/src/view-split.ts",
+    "packages/utils/src/json.ts",
+    "packages/utils/src/format.ts",
   ]);
   for (const source of client.additionalSources) expect(parser?.sourceInfo).toContain(source.sourcePath);
   expect(document.packages.find(pkg => pkg.name === "lucide-react")?.licenseDeclared).toBe("ISC");

@@ -1,12 +1,12 @@
 import type { AssistantMessage, ImageContent, SessionEntry } from "@oh-my-pi/pi-wire";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { createElement, type KeyboardEvent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Composer, type ComposerProps, photoPromptAcknowledged, shouldSubmitOnEnter } from "../upstream/src/components/shell/Composer";
 import { recommendedOptionIndex } from "../upstream/src/components/shell/ask-recommendation";
 import { GuestClient, type ActiveTool, type GuestSnapshot } from "../upstream/src/lib/client";
 import { encodeBase64Url } from "../upstream/src/lib/link";
-import { installDomGlobals, restoreDomGlobals } from "./react-dom-harness";
+import { click, installDomGlobals, mount, query, queryAll, restoreDomGlobals, textOf, unmountAll } from "./react-dom-harness";
 
 const QUESTION = "How should ADR-0036 proceed?";
 const OPTIONS = [
@@ -35,6 +35,30 @@ describe("upstream composer field contract", () => {
     expect(html).toContain("Stop here");
   });
 
+  test("keeps the recommended option and confirms the choice only on Send in the embed", async () => {
+    const props = composerProps({
+      reqId: 7, kind: "select", title: "Continue?", initialIndex: 0,
+      options: ["Yes", { label: "No", description: "Stop here" }],
+    });
+    const respond = spyOn(props.client, "sendUiResponse");
+    try {
+      const { container } = await mount(createElement(Composer, { ...props, embedded: true, recommendedIndex: 1 }));
+      const [yes, no] = queryAll(container, "sh-ask-option");
+      expect(yes!.getAttribute("aria-pressed")).toBe("true");
+      expect(textOf(no!)).toContain("Stop here");
+      expect(textOf(no!)).toContain("Recommended");
+      await click(no!);
+      expect(no!.getAttribute("aria-pressed")).toBe("true");
+      expect(respond).not.toHaveBeenCalled();
+      await click(query(container, "sh-ask-send")!);
+      expect(respond).toHaveBeenCalledTimes(1);
+      expect(respond).toHaveBeenCalledWith(7, "No");
+    } finally {
+      respond.mockRestore();
+      await unmountAll();
+    }
+  });
+
   test("renders a submit field for custom Ask responses", () => {
     const html = renderToStaticMarkup(createElement(Composer, composerProps({
       reqId: 2, kind: "editor", title: "Other", prefill: "draft",
@@ -48,6 +72,7 @@ describe("upstream composer field contract", () => {
     const html = renderToStaticMarkup(createElement(Composer, composerProps({
       reqId: 3, kind: "editor", title: "Other", prefill: "   ",
     })));
+    expect(html).toContain(">   </textarea>");
     const submit = { found: false, disabled: false };
     new HTMLRewriter().on('button[title="submit response"]', {
       element(el) { submit.found = true; submit.disabled = el.hasAttribute("disabled"); },

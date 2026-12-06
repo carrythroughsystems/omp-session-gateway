@@ -1,20 +1,17 @@
 # Release status
 
-## Engineering update — OMP v19.1.1 (not a release)
+## Engineering update — OMP v19.4.6 (not a release)
 
-The host source pin and, in separate commits, the embedded browser client
-advance to `31ffee513f27a01bba7d4dfbe12bae239cdc646a`
-(tree `3f27b6346d6319234bcd91d8148c15d077cea436`). This is source compatibility
-work only. The daily canary, which installs npm `latest`, passed every Linux stage
-and every supported Windows stage on 19.0.0, 19.0.1 and 19.1.0, with
-`new-generation`, `fork` and `branch-rewind` the stages Windows skips; 19.1.1
-changes the tracked collaboration paths only in extension docs and package
-versions, and the pull-request canary at `c945ade8` (run 45122265372) installed
-19.1.1 and passed the same stages. A release request still runs the canary pinned
-to its exact version. No candidate,
-qualification, signed publication or installed-byte smoke is recorded by this
-update. Published v0.12.0, its v18.20.0 qualification and the generated evidence
-below remain unchanged.
+The host baseline and embedded browser client advance to stock OMP v19.4.6
+(`e8c09171198f8efaff4aefd54c8ce892a529b742`, tree
+`e9f2acde2288796675e4d878fdb9d7f2d7542563`). The registry and relay contracts
+and the v18.1.20 minimum host are unchanged. From v19.2.0 on, rewind revokes the
+old collaboration room and publishes a new generation. Windows canary
+publication timeouts observed since v19.4.2 remain under diagnosis.
+
+A release request still runs the canary pinned to its exact version. This
+update records no candidate, qualification, signed publication, or
+installed-byte smoke. Published v0.13.0 and its evidence below are unchanged.
 
 <!-- release-generate:current:start -->
 ## Mainline v0.13.0 — published stable
