@@ -90,7 +90,7 @@ export const FAILURE_STEPS = {
   relay: ["setup", "connect", "observe", "reconnect", "cleanup"],
   android: ["admission", "launch", "journey", "cleanup"],
   androidPush: ["baseline_captured", "subscription_ready", "private_verified", "session_verified", "preview_verified",
-    "attention_tap_verified", "activity_stop_verified", "stale_generation_verified", "clear_verified", "triage_verified", "stale_taps_verified",
+    "attention_tap_verified", "stale_generation_verified", "clear_verified", "triage_verified", "stale_taps_verified",
     ...FLEET_PUSH_PHASES,
     "force_stop_verified", "permission_verified", "lock_resume_verified", "network_verified", "doze_verified", "forbidden_sinks_verified",
     "evidence_complete", "restored", ...PUSH_BROWSER_STEPS],

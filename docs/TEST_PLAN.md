@@ -26,18 +26,15 @@ Browser and visual suites also require Playwright browser binaries (`bun install
 - `scripts/test-portable.ts` runs every tracked `*.test.ts` file with a 240-second per-file timeout (`2 * HANG_DEADLINE_MS`), excluding only host-OS-bound files listed in `HOST_BOUND_TESTS` with their platform and reason.
 - `apps/web/playwright.config.ts` (`test:browser`) tests `411x816` (`DPR 2.625`) and `390x844`; `apps/web/playwright.compat.config.ts` (`test:browser:compat`) tests `1280x800` desktop engines (blocking service workers on desktop WebKit) plus `iphone-webkit`.
 
-## Activity extension scenarios
+## Activity metadata and input-only alerts
 
-Activity-stop implementation checks exercise OMP host (one running `omp` process) snapshot transitions, where `generation` is OMP's counter that increments when a session is replaced and a **View** or **Control** link is a bearer secret, called a capability in the contracts:
+The implementation checks distinguish sampled OMP activity from input-request notifications:
 
 - Mixed current and legacy OMP host snapshots: `busy` `true`/`false`, missing or `null` unknown, and malformed rejection.
-- Known `true`-to-`false` edge only on a continuing instance and generation with neither sample waiting for input.
-- No stops from first idle, repeated idle, retained or query gaps, unknown activity, replacements, removal, expiry, or restart; activity changes never extend TTL.
-- Ordered internal delivery and reentrancy, queued stop `busy` → `idle` → `busy` (ABA) invalidation, and no internal activity event on browser Server-Sent Events (SSE).
-- **View**-only stop eligibility, no history replay on subscribe or renew, and all three server privacy detail levels.
-- Shared per-instance tag, no Web Push `Topic`, displayed request priority, and request-specific clears that never close an activity stop.
-- Scrubbed routes, same-generation **View**-only launch, changed or gone targets, and no new secret sinks.
-- Built browser activity labels, notification navigation, and supported viewport layouts ([Activity-stop notifications](ATTENTION_SPEC.md#activity-stop-notifications)).
+- An unreadable poll clears the activity label without extending TTL; a known `true` to `false` transition updates directory metadata but sends no push.
+- A `stop` event from an older fleet source is ignored; the next attention update on the same feed is processed.
+- Tapping an older notification with no supported route only focuses or opens the app.
+- Exact-request **Control** tap, URL scrubbing before API calls, exact clears, and no new secret sinks ([Notification tap](ATTENTION_SPEC.md#notification-tap)).
 
 These suites are implementation checks, not a physical-device or background-delivery qualification claim.
 
@@ -279,8 +276,8 @@ It runs under `bun test` in `implementation-checks` and on Linux, macOS, and Win
 |---|---|
 | Browser-direct enrollment and narrow credentials | Two loopback HTTP gateways with separate origins and state directories run pending verifier, source grant, activation, and device selection; grant bearers cannot call other APIs or launches, and machine pulls carry no owner headers. |
 | Same instance on local and remote hosts | Parsed v3 envelopes run through the shared worker reducer: distinct source-qualified tags and request IDs coexist with badge `2`; Session/Preview remote bodies carry only configured label and suffix, and Private has no body. |
-| Resolution, live stop, revocation | Exact request/generation clears preserve local requests, and only an observed `busy` `true` → `false` edge emits a stop; source revocation closes its feed, returns unauthorized, and clears only that owner's selected devices. |
-| Coordinator/source restart and outage | Persisted coordinator epochs advance without repeating stable remote requests or inventing stops, home restarts re-mint pending local requests once ([ADR-048](DECISIONS.md#adr-048--fleet-notifications-through-the-home-gateway-as-coordinator)), cold sources emit heartbeats only, and unreachable sources mark an incomplete badge. |
+| Resolution and revocation | Exact request/generation clears preserve local requests; source revocation closes its feed, returns unauthorized, and clears only that owner's selected devices. |
+| Coordinator/source restart and outage | Persisted coordinator epochs advance without repeating unchanged remote requests, home restarts re-mint pending local requests once ([ADR-048](DECISIONS.md#adr-048--fleet-notifications-through-the-home-gateway-as-coordinator)), cold sources emit heartbeats only, and unreachable sources mark an incomplete badge. |
 | Owner/device isolation and leak boundaries | Two owners with distinct device selections and detail levels reject cross-owner mutation and isolate revocations; remote title/cwd/preview canaries and grant secrets stay out of payloads, feeds, logs, and diagnostics, with grant secrets only in coordinator fleet state. |
 
 `scripts/capability-leak-rules.test.ts` tests the fleet grant bearer's UUIDv4 and 43-character base64url shape across bare, JSON, `Authorization`, and URL forms. The capability scanner checks repository files; the identifier scanner covers non-credential personal and infrastructure identifiers.
@@ -332,7 +329,7 @@ Phase identifiers ending in `_verified` below are receipt flags in `scripts/andr
    - The visible directory must keep retrying, name the unreachable path, and open built-in shell help only after 45–60 uninterrupted visible failure seconds (excluding offline or hidden time, with no page-level browser-repair claim).
 5. Android Back returns to the directory without leaving a secret-bearing history entry.
 6. Enable background alerts explicitly (page load never prompts), select each detail level, and verify permitted title/body text with no session text in private push state.
-7. Tap a notification: `/collab/:instanceId?request=:requestId` carries routing metadata only, revalidates current attention, and opens **Control** only for that request; tapping while a session is open switches in place without reload, keeps an open session on same-session taps (an activity stop never downgrades **Control**), and ignores stale taps.
+7. Tap a notification: `/collab/:instanceId?request=:requestId` carries routing metadata only, revalidates current attention, and opens **Control** only for that request. A valid tap switches in place without reloading, keeps an already open **Control** for the same session, and a stale tap makes no launch request.
 8. Exercise offline, tailnet-unreachable, desktop-unreachable, gateway-unavailable, and relay-unavailable states: brief loss shows `Reconnecting…`, a three-second loss names the path and next retry, recovery confirms `Connected`, and the timestamped last authenticated list reconciles without **Refresh**.
 9. Resolve, replace, expire, and `false`-to-`true` re-arm before tapping delayed notifications so each stale tap stays on the directory without requesting a capability.
    - `stale_taps_verified` re-presents metadata-only worker notifications for desktop resolution, same-generation replacement, new-generation replacement, and a gone OMP host, asserting lock-screen URL scrub before API calls, metadata fetch, zero launches, and the expired/changed notice (proving tap handling, not Web Push delay or ordering).

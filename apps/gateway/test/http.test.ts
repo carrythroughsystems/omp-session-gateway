@@ -4,7 +4,6 @@ import addFormats from "ajv-formats";
 import { afterAll, beforeAll, describe, expect, test, setDefaultTimeout } from "bun:test";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { SecretCapability, fleetGrantVerifier, fleetOwnerDigest, MAX_PUSH_ENDPOINT_BYTES, parsePushSubscriptionRequest, type ObservedSessionInput } from "@omp-session-gateway/protocol";
 import type { GatewayConfig } from "../src/config.ts";
@@ -803,7 +802,6 @@ describe("HTTP boundary", () => {
     }
     expect(validateSessionList(list(session, Number.MAX_SAFE_INTEGER + 1))).toBeFalse();
     expect(validateSessionEvent({ type: "snapshot", ...list(session, Number.MAX_SAFE_INTEGER + 1) })).toBeFalse();
-    expect(validateSessionEvent({ type: "activity_stop", revision: 1, session })).toBeFalse();
   });
 
   test("returns ordered metadata-only no-store list and SSE transitions", async () => {
@@ -1425,30 +1423,12 @@ describe("HTTP boundary", () => {
     expect((await handler(request("/collab/http-instance-000001?request=short"), peer)).status).toBe(400);
   });
 
-  test("serves stop notification navigation as the no-store PWA shell and refuses ambiguous routes", async () => {
-    const shellRoot = new URL("../../web/src/", import.meta.url);
-    const shellAssets = await StaticAssetStore.load(fileURLToPath(shellRoot));
-    const handler = createTestHttpHandler({ config: config(), registry: populatedRegistry(), staticAssets: shellAssets });
-    const shell = await Bun.file(new URL("index.html", shellRoot)).text();
-    for (const query of ["activity=stopped&generation=1", "generation=9007199254740991&activity=stopped"]) {
-      const response = await handler(request("/collab/http-instance-000001?" + query), peer);
-      expect(response.status).toBe(200);
-      expect(response.headers.get("Cache-Control")).toContain("no-store");
-      expect(response.headers.get("Content-Type")).toContain("text/html");
-      expect(await response.text()).toBe(shell);
-    }
+  test("refuses invalid and ambiguous notification routes", async () => {
+    const handler = createTestHttpHandler({ config: config(), registry: populatedRegistry(), staticAssets: assets });
     for (const path of [
-      "/collab/short?activity=stopped&generation=1",
-      "/collab/invalid_id?activity=stopped&generation=1",
-      "/collab/%FF?activity=stopped&generation=1",
-      ...[
-        "activity=stopped", "activity=stopped&generation=0", "activity=stopped&generation=01",
-        "activity=stopped&generation=1.0", "activity=stopped&generation=1e2",
-        "activity=stopped&generation=9007199254740992", "activity=stopped&generation=-1",
-        "activity=stopped&generation=1&generation=1", "activity=stopped&activity=stopped&generation=1",
-        "activity=stopped&generation=1&extra=1", "activity=stopped&generation=1&request=http-request-identity-0001",
-        "request=http-request-identity-0001&request=http-request-identity-0001",
-      ].map(query => "/collab/http-instance-000001?" + query),
+      "/collab/invalid_id?request=http-request-identity-0001",
+      "/collab/%FF?request=http-request-identity-0001",
+      "/collab/http-instance-000001?request=http-request-identity-0001&request=http-request-identity-0001",
     ]) {
       const response = await handler(request(path), peer);
       expect(response.status).toBe(400);

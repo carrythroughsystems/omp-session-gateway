@@ -110,12 +110,11 @@ class Transport implements PushTransport {
         const reduction = reduceFleetPush(worker.state, message, worker.displayed, Date.parse("2026-11-07T00:00:00.000Z"));
         worker.state = reduction.state;
         for (const effect of reduction.effects) {
-          if (effect.kind === "close") worker.displayed = worker.displayed.filter(value => value.tag !== effect.tag || value.intent.kind !== "attention" || value.intent.requestId !== effect.requestId);
-          if (effect.kind === "show" && message.type !== "clear") {
+          if (effect.kind === "close") worker.displayed = worker.displayed.filter(value => value.tag !== effect.tag || value.intent.requestId !== effect.requestId);
+          if (effect.kind === "show" && message.type === "attention") {
             worker.displayed = worker.displayed.filter(value => value.tag !== effect.tag);
-            worker.displayed.push({ tag: effect.tag, intent: message.type === "attention" ?
-              { kind: "attention", ...(message.source === undefined ? {} : { source: message.source }), instanceId: message.instanceId, requestId: message.requestId } :
-              { kind: "activity_stop", ...(message.source === undefined ? {} : { source: message.source }), instanceId: message.instanceId, generation: message.generation } });
+            worker.displayed.push({ tag: effect.tag,
+              intent: { kind: "attention", ...(message.source === undefined ? {} : { source: message.source }), instanceId: message.instanceId, requestId: message.requestId } });
           }
         }
         this.workers.set(subscription.endpoint, worker);
@@ -205,7 +204,7 @@ describe("fleet coordinator", () => {
     })).rejects.toMatchObject({ status: 503 });
     expect(writes).toBe(2);
     // Nothing the caller never received can be stopped later: the 30 s restart timer and every
-    // subscription (registry snapshot, activity stops, poll observations) are released on rejection.
+    // subscription (registry snapshot, poll observations) are released on rejection.
     expect(clock.timers.size).toBe(0);
     expect({ subscribed, unsubscribed }).toEqual({ subscribed: 1, unsubscribed: 1 });
   });
@@ -302,7 +301,7 @@ describe("fleet coordinator", () => {
     expect(f.transport.workers.get(two)!.displayed).toHaveLength(12);
   });
 
-  test("snapshot diff clears old requests before alerting replacements; stops are live only", async () => {
+  test("snapshot diff clears replaced requests and an older source's stop keeps the feed connected", async () => {
     const f = await fixture(); const device = await f.device(); const grant = await f.grant(alice, sourceA.id, [{ instanceId, generation: 1, requestId }]);
     await f.coordinator.select(alice, device, [sourceA.id]); await settled(f.coordinator);
     await until(() => f.feeds.connections.filter(value => value.grantId === grant).length >= 2);
@@ -312,10 +311,17 @@ describe("fleet coordinator", () => {
     expect(f.transport.calls.map(call => call.message.type)).toEqual(["attention", "clear", "attention"]);
     expect(f.transport.calls[1]!.message.generation).toBe(1);
     feed.send({ version: 1, type: "upsert", session: { instanceId, generation: 2 } });
-    feed.send({ version: 1, type: "stop", instanceId, generation: 2 });
+    await until(() => f.transport.calls.length >= 4); await settled(f.coordinator);
+    expect(f.transport.calls.at(-1)?.message).toMatchObject({ type: "clear", requestId: nextRequest });
+    expect(f.transport.workers.get(device)!.displayed).toHaveLength(0);
+    feed.raw(`event: stop\ndata: ${JSON.stringify({ version: 1, type: "stop", instanceId, generation: 2 })}\n\n`);
+    const freshRequest = "synthetic-third-request-id";
+    feed.send({ version: 1, type: "upsert", session: { instanceId, generation: 2, requestId: freshRequest } });
     await until(() => f.transport.calls.length >= 5); await settled(f.coordinator);
-    expect(f.transport.calls.slice(-2).map(call => call.message.type)).toEqual(["clear", "activity_stop"]);
-    expect(f.transport.workers.get(device)!.displayed[0]?.intent.kind).toBe("activity_stop");
+    expect(f.transport.calls.slice(4).map(call => call.message)).toEqual([
+      expect.objectContaining({ type: "attention", requestId: freshRequest }),
+    ]);
+    expect(f.feeds.live(grant)).toBe(feed);
   });
 
   test("disconnect and heartbeat timeout retain asks and emit incomplete badges without false clears", async () => {
@@ -766,9 +772,10 @@ describe("fleet coordinator", () => {
     expect(f.transport.calls.some(call => call.endpoint === legacy)).toBe(false);
     f.registry.reconcile({ observed: [observed(false)], retained: new Set() }); await f.push.flush(); await settled(f.coordinator);
     expect(f.transport.legacy.at(-1)).toBe(JSON.stringify({ version: 2, type: "clear", instanceId, requestId: session.ask!.requestId, pendingAskCount: 0 }));
+    const counts = [f.transport.legacy.length, f.transport.calls.length];
     f.registry.reconcile({ observed: [{ ...observed(false), busy: true }], retained: new Set() });
     f.registry.reconcile({ observed: [{ ...observed(false), busy: false }], retained: new Set() }); await f.push.flush(); await settled(f.coordinator);
-    expect(f.transport.legacy.at(-1)).toBe(JSON.stringify({ version: 2, type: "activity_stop", instanceId, generation: 1, pendingAskCount: 0, title: "OMP session activity stopped", body: "SYNTHETIC_LOCAL_TITLE · SYNTHETIC_LOCAL_PROJECT" }));
+    expect([f.transport.legacy.length, f.transport.calls.length]).toEqual(counts);
     expect(await readFile(join(f.config.paths.stateDir, "push-state.json"), "utf8")).toBe(before);
   });
 

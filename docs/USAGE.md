@@ -111,18 +111,18 @@ Once your administrator enables multiple hosts ([Multiple hosts in Operations](O
 
 ## Background alerts
 
-Background alerts (Web Push notifications) notify you when **OMP Sessions** is closed and are opt-in per device. On iPhone and iPad (iOS and iPadOS 16.4 or later), Safari in a browser tab shows **Background alerts unavailable**; add **OMP Sessions** to your Home Screen and open the Home Screen app first.
+Background alerts (Web Push notifications) notify you of input requests even when **OMP Sessions** is closed. They are opt-in per device. On iPhone and iPad (iOS and iPadOS 16.4 or later), Safari in a browser tab shows **Background alerts unavailable**; add **OMP Sessions** to your Home Screen and open the Home Screen app first.
 
 1. Tap **Settings** in the top-right toolbar to open the **Background alerts** tray.
 2. Tap **Enable background alerts** and approve your browser's notification prompt (**OMP Sessions** asks for permission only when you tap enable). To turn alerts off later, open **Settings** and tap **Disable background alerts**; if permission was denied, the button shows **Notifications blocked** (`Notifications are blocked. Enable them in this site's browser settings.`).
 3. Tap **Alert detail** in the **Background alerts** tray to open the **Alert detail** tray and choose what the gateway includes for this device (payloads are built at the chosen level on the gateway, never redacted on the phone):
-   - **Private**: fixed title only (`OMP session needs attention` or `OMP session activity stopped`), with no session details.
+   - **Private**: fixed title only (`OMP session needs attention`), with no session details.
    - **Session** (*default*): session title and folder name.
    - **Preview**: session details plus a bounded request preview when available. OMP does not send prompt previews to the gateway, so **Preview** includes the same session and folder names as **Session**; choose **Private** if you want no session names in notification history, screenshots, or wearables.
 
-Tapping `OMP session needs attention` checks that the exact request is waiting and opens **Control**. When an `omp` session that reports `Working` finishes a reply without waiting for input, the gateway sends `OMP session activity stopped`; tapping a stop alert opens read-only **View**, never **Control**.
+Tapping `OMP session needs attention` checks that the exact request is still waiting before opening **Control**. A session going from **Working** to **Idle** does not send an alert. Tapping an old notice that announced a session going idle only brings **OMP Sessions** forward, without opening a session.
 
-Alerts expire after 5 minutes if your device is unreachable, and the gateway checks OMP every 10 seconds, so a brief reply that finishes between checks may not send an alert, and Android Doze or browser force-stop can delay or block delivery ([Platform and alert support](COMPATIBILITY.md#current-claim)). By default, alerts and the app icon badge cover your home gateway only (`Alerts cover this host (<label>) only.`).
+Alerts expire after 5 minutes if your device is unreachable. The gateway checks OMP every 10 seconds by default, so it can miss a request that resolves between checks. Android Doze or browser force-stop can delay or block delivery ([Platform and alert support](COMPATIBILITY.md#current-claim)). By default, alerts and the app icon badge cover your home gateway only (`Alerts cover this host (<label>) only.`).
 
 ### Alerts from other hosts
 
@@ -143,9 +143,9 @@ Turn a host's switch off under **Hosts** to stop its alerts on this device (`Off
 | `Host gateway does not support alerts` | Remote alerts are not enabled on that host; ask your administrator to configure it ([Alerts from other hosts](OPERATIONS.md#8-alerts-from-other-hosts)). |
 | `Off` | Alerts from this host are turned off on this device. |
 
-At **Private**, remote alerts show only `OMP session needs attention` or `OMP session activity stopped`. At **Session** and **Preview**, a remote host's alert shows only that host's label and a six-character session suffix (for example `Workstation · bb2222`), never a session title, folder, or preview; alerts from your home gateway prefix its own host label before the session and folder names.
+At **Private**, remote alerts show only `OMP session needs attention`. At **Session** and **Preview**, a remote host's alert shows only that host's label and a six-character session suffix (for example `Workstation · bb2222`), never a session title, folder, or preview; alerts from your home gateway prefix its own host label before the session and folder names.
 
-Tapping a remote alert rechecks that host directly before opening **Control** (for an input request) or **View** (for an activity stop). If the request was already answered, the session ended, or the host or approval changed, nothing opens and **OMP Sessions** shows `That notification changed or expired. Choose a current session.` (or `That alert changed or expired.` in the bottom triage bar when a session is open).
+Tapping a remote alert rechecks that host directly before opening **Control**. If the request was already answered, the session ended, or the host or approval changed, nothing opens and **OMP Sessions** shows `That notification changed or expired. Choose a current session.` (or `That alert changed or expired.` in the bottom triage bar when a session is open).
 
 The app icon badge counts known waiting writable requests across your enabled hosts, including last-known requests from an unreachable host; when the count is zero while any selected host is not `Covered`, the badge shows an unnumbered marker instead of clearing. For notification ordering rules, see [Fleet notifications](ATTENTION_SPEC.md#fleet-notifications).
 

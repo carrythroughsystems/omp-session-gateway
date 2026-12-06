@@ -323,7 +323,7 @@ function setNotificationControl(state: NotificationControlState): void {
       ? "Notifications are blocked. Enable them in this site's browser settings."
       : state === "unavailable"
         ? "Background push is not available in this browser profile. On iPhone and iPad it needs OMP Sessions added to the Home Screen."
-        : "Alerts work with the app closed for input requests or activity stops. After revalidation, requests open Control; activity stops open View.";
+        : "Alerts work with the app closed for input requests. After revalidation, requests open Control.";
   notificationDisclosure.hidden = state === "enabled";
   if (state !== "enabled" && fleetStatusTimer !== undefined) {
     window.clearTimeout(fleetStatusTimer);
@@ -931,7 +931,7 @@ function isNotificationRouteRequest(value: unknown): value is { readonly data: u
 /**
  * The worker hands a tapped notification to this page instead of navigating it, so a live
  * collaboration is never reloaded. The intent takes the same path as a routed load: fresh directory
- * metadata, exact generation or request, then an in-place launch.
+ * metadata, exact request, then an in-place Control launch.
  */
 function acceptNotificationRoute(event: MessageEvent): void {
   if (!isNotificationRouteRequest(event.data)) return;
@@ -2167,7 +2167,7 @@ function renderAllClear(
       "p",
       "all-clear-copy",
       complete
-        ? `Nothing needs you.${alertsLive ? " Alerts are on for input requests and activity stops." : ""}`
+        ? `Nothing needs you.${alertsLive ? " Alerts are on for input requests." : ""}`
         : uncovered.length > 0 ? `Known work only. Alerts unavailable for ${uncovered.join(", ")}.` : coverage.copy,
     ),
   );
@@ -3900,8 +3900,7 @@ async function resolvePendingNotificationRoute(): Promise<void> {
     if (sequence !== notificationRouteSequence || epoch !== selectionEpoch) return;
     const session = pending === undefined || key === undefined ? undefined
       : sessions.get(sessionKey({ sourceKey: key, instanceId: pending.instanceId }));
-    // A tap for the collaboration this page already shows keeps it: an activity stop never
-    // downgrades Control to View, and an attention tap relaunches only to gain Control.
+    // A tap for the collaboration this page already shows relaunches only to gain Control.
     const shell = activeCollabShell;
     const shown =
       shell !== undefined &&
@@ -3909,12 +3908,8 @@ async function resolvePendingNotificationRoute(): Promise<void> {
       shell.sourceKey === key &&
       shell.instanceId === session.instanceId &&
       shell.generation === session.generation;
-    if (pending?.kind === "activity_stop" && session?.generation === pending.generation && session.canView) {
-      if (shown) return;
-      if (shell !== undefined) showTriageBar(shell, "sending", "Opening view…");
-      await launch(session, "view");
-    } else if (
-      pending?.kind === "attention" &&
+    if (
+      pending !== undefined &&
       session?.ask?.requestId === pending.requestId &&
       session.inputRequired &&
       session.canControl

@@ -130,13 +130,13 @@ function clearRequest(
   const { [key]: _ask, ...asks } = state.asks;
   const next = { ...state, tombstones: bounded({ ...state.tombstones, [key]: now }), shown, asks };
   const visible = displayed.some(notification => notification.tag === tag &&
-    notification.intent.kind === "attention" && notification.intent.requestId === requestId);
+    notification.intent.requestId === requestId);
   return { state: next, effects: visible ? [{ kind: "close", tag, requestId }] : [] };
 }
 
 /**
- * Show an attention unless its request is tombstoned or already shown. A replaced stop, or an older
- * request whose clear has not arrived yet, alerts again; Push v2 keeps its stop-only re-alert.
+ * Show an attention unless its request is tombstoned or already shown. Push v3 re-alerts when
+ * replacing an older request whose clear has not arrived yet; Push v2 replaces it silently.
  */
 function showAttention(
   state: FleetWorkerState,
@@ -150,13 +150,12 @@ function showAttention(
   const key = requestKey(source, instanceId, requestId);
   if (state.tombstones[key] !== undefined) return { state, effects: [] };
   const tag = fleetNotificationTag(source, instanceId);
-  const atTag = displayed.filter(notification => notification.tag === tag);
   const alreadyShown = state.shown[key] !== undefined ||
-    atTag.some(notification => notification.intent.kind === "attention" && notification.intent.requestId === requestId);
+    displayed.some(notification => notification.tag === tag && notification.intent.requestId === requestId);
   const next = { ...state, shown: bounded({ ...state.shown, [key]: now }) };
   if (alreadyShown) return { state: next, effects: [] };
-  const renotify = atTag.some(notification => notification.intent.kind === "activity_stop" ||
-    (realertOlderRequest && notification.intent.kind === "attention" && notification.intent.requestId !== requestId));
+  const renotify = realertOlderRequest &&
+    displayed.some(notification => notification.tag === tag && notification.intent.requestId !== requestId);
   return { state: next, effects: [{ kind: "show", tag, renotify }] };
 }
 
@@ -186,11 +185,6 @@ export function reduceFleetPush(
   }
   if (mark >= message.seq.n) return { state, effects };
   state = { ...state, marks: bounded({ ...state.marks, [session]: message.seq.n }) };
-  const tag = fleetNotificationTag(source, instanceId);
-  if (message.type === "activity_stop") {
-    const attentionShown = displayed.some(notification => notification.tag === tag && notification.intent.kind === "attention");
-    return { state, effects: attentionShown ? effects : [...effects, { kind: "show", tag, renotify: false }] };
-  }
   const key = requestKey(source, instanceId, message.requestId);
   if (state.tombstones[key] === undefined) {
     // An applied attention is its session's one pending ask.
@@ -212,16 +206,9 @@ export function reduceLegacyPush(
   now: number,
 ): FleetReduction {
   const state = received(previous, now, sessionKey(undefined, message.instanceId));
-  const tag = fleetNotificationTag(undefined, message.instanceId);
-  let reduction: FleetReduction;
-  if (message.type === "clear") {
-    reduction = clearRequest(state, undefined, message.instanceId, message.requestId, displayed, now);
-  } else if (message.type === "activity_stop") {
-    const attentionShown = displayed.some(notification => notification.tag === tag && notification.intent.kind === "attention");
-    reduction = { state, effects: attentionShown ? [] : [{ kind: "show", tag, renotify: false }] };
-  } else {
-    reduction = showAttention(state, undefined, message.instanceId, message.requestId, displayed, now, false);
-  }
+  const reduction = message.type === "clear"
+    ? clearRequest(state, undefined, message.instanceId, message.requestId, displayed, now)
+    : showAttention(state, undefined, message.instanceId, message.requestId, displayed, now, false);
   if (reduction.state.fleet) return reduction;
   return { state: reduction.state, effects: [...reduction.effects, badgeEffect({ count: message.pendingAskCount, complete: true })] };
 }
@@ -249,7 +236,7 @@ export function reduceFleetReconcile(
   const effects: FleetEffect[] = [];
   for (const notification of displayed) {
     const { intent } = notification;
-    if (intent.kind !== "attention" || !fresh.has(sourceToken(intent.source))) continue;
+    if (!fresh.has(sourceToken(intent.source))) continue;
     if ((previous.touched[sessionKey(intent.source, intent.instanceId)] ?? 0) > snapshot.asOf.received) continue;
     const key = requestKey(intent.source, intent.instanceId, intent.requestId);
     if (pending.has(key)) continue;

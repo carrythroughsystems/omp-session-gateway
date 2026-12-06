@@ -18,7 +18,7 @@ import {
   startHostPoller,
   type OmpDiscoveryObservation,
 } from "../src/omp-registry.ts";
-import { SessionRegistry, type SessionActivityStopEvent } from "../src/registry.ts";
+import { SessionRegistry } from "../src/registry.ts";
 import { HANG_DEADLINE_MS } from "./test-support.ts";
 
 setDefaultTimeout(3 * HANG_DEADLINE_MS);
@@ -289,7 +289,7 @@ describe("OMP discovery directory", () => {
     expect(working.requests.map(request => request.op)).toEqual(["snapshot", "link", "link"]);
   });
 
-  test("an unreadable poll breaks activity continuity while the host remains published", async () => {
+  test("an unreadable poll makes activity unknown while the host remains published", async () => {
     const directory = await discoveryDirectory();
     let state: "working" | "gap" | "idle" = "working";
     let snapshot: OmpHostSnapshot | undefined;
@@ -307,8 +307,6 @@ describe("OMP discovery directory", () => {
       monotonicNowMs: () => now,
       wallNowIso: () => new Date(now).toISOString(),
     } });
-    const stops: SessionActivityStopEvent[] = [];
-    registry.subscribeActivityStops(event => stops.push(event));
     const poll = async (): Promise<void> => {
       const observation = await subject.observe();
       snapshot ??= observation.hosts[0]?.snapshot;
@@ -324,12 +322,6 @@ describe("OMP discovery directory", () => {
     state = "idle";
     await poll();
     expect(registry.snapshot().sessions[0]?.busy).toBe(false);
-    expect(stops).toEqual([]);
-    state = "working";
-    await poll();
-    state = "idle";
-    await poll();
-    expect(stops.map(event => [event.session.instanceId, event.session.busy])).toEqual([[host.instanceId, false]]);
   });
 
   test("retired admitted hosts release capacity even when discovery remains overfull", async () => {

@@ -392,6 +392,25 @@ reuse existing privacy levels/topic/tag, and give attention precedence. Stop tap
 and open View, including on a view-only host; no new Control authority or completion claim.
 The complete trigger, coalescing, rollout, and routing rules are in ATTENTION_SPEC.md.
 
+### Activity-stop alerts retired — 2026-12-06
+
+**Decision:** The founder chose Web Push alerts only for input requests. Keep exact-request
+`attention` and `clear` in Push v2 and v3. Keep `busy` as directory metadata only. A tap on an old
+notice of the retired type only focuses or opens the app, without routing to a session.
+
+**Evidence:** In OMP v19.4.6, the
+[registry snapshot](https://github.com/can1357/oh-my-pi/blob/v19.4.6/packages/coding-agent/src/collab/host.ts#L789-L812)
+reports streaming as `busy`, so `busy: false` can occur while a run waits for subagents or jobs.
+The operator also received notices for turns already watched or deliberately stopped. The notices
+had no corresponding clear and stayed visible until dismissed or replaced.
+
+**Known gap:** Plan-ready approvals have no remote alert until upstream OMP mirrors plan review
+or reports it as pending input through `inputKind` and the gateway consumes that signal.
+
+**Compatibility:** Already-deployed fleet sources may still send `stop` feed events. The
+coordinator must accept and ignore them without dropping the connection; new sources do not emit
+them ([Fleet notifications](PROTOCOL.md#fleet-notifications)).
+
 ## ADR-020 — Measure network paths adaptively and acknowledge remote actions
 
 **Status:** Accepted

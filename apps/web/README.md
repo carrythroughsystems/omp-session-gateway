@@ -48,6 +48,10 @@ Source-bound `localStorage` records for removed or origin-rebound hosts are prun
 
 Activation deletes older `omp-sessions-shell-*` caches and calls `clients.claim()` without navigating open windows; idle pages reload themselves after 1 second ([Shell updates and caching](../../docs/ARCHITECTURE.md#shell-updates-and-caching)). Runtime assets are strictly first-party, with no remote fonts, analytics, third-party scripts, or CDNs.
 
+Web Push shows input requests and clears the matching notices. An attention tap revalidates the exact
+request before opening **Control**; unrecognized notification data only focuses or opens the app
+([Notification lifecycle and taps](../../docs/ATTENTION_SPEC.md#notification-lifecycle)).
+
 ## Appearance
 
 `src/styles.css` implements the Signal tokens from [Brand and UI specification](../../docs/BRANDING.md) on `:root`, dark by default with `prefers-color-scheme: light` overrides. To theme the embedded client without colliding with its tokens, `src/app.ts` sets `--gateway-*` custom properties on `.gateway-shell` and inserts `collab-client.<hash>.css` ahead of `app.<hash>.css`.
@@ -114,7 +118,7 @@ bun run build && bun scripts/test-browser.ts apps/web/e2e/trays.e2e.ts
 | `launch.e2e.ts` | Same-document **View** and **Control** handoff, answer triage bar, `/client/` reload fallback, and capability-free bfcache restore (`@core`). |
 | `motion.e2e.ts` | Structural-signature view transitions vs quiet refreshes, cancelled forward transitions, and `prefers-reduced-motion` (`@core`). |
 | `network-recovery.e2e.ts` | SSE/snapshot reconnect, first-snapshot retry fault retention, stale rows, and 45-second **Troubleshooting** guidance (`@core`). |
-| `notifications.e2e.ts` | Activity-stop **View** routing, exact-request **Control** routing, stale route rejection, and in-place notification taps (`@core`). |
+| `notifications.e2e.ts` | Exact-request **Control** routing, stale route rejection, and in-place notification taps (`@core`). |
 | `session-creation.e2e.ts` | **New session** wizard, terminal errors, 1-hour lost-acknowledgement replay, memory-only **First task**, and remote CORS creation (`OMP_CREATION_SCREENSHOTS=<dir>`). |
 | `software-keyboard.e2e.ts` | Visual-viewport software-keyboard avoidance and zoom-free mobile composer sizing (`@core`). |
 | `theme.e2e.ts` | Live dark/light system scheme switching and 4.5:1 text contrast across Signal surfaces (`@core`). |

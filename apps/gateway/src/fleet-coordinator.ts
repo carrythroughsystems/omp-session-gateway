@@ -68,7 +68,6 @@ interface Delivery {
   endpoint: string;
   message: FleetPushMessage;
   grantId?: string;
-  valid?: () => boolean;
 }
 interface PendingDeliveries {
   attention: Set<string>;
@@ -199,7 +198,6 @@ export class FleetCoordinator {
   #deferredClears = false;
   #restarting = true;
   #mutating = false;
-  #pendingStops = 0;
   #restartDeadline = 0;
   #restartTimer: Timer | undefined;
   #retryTimer: Timer | undefined;
@@ -237,18 +235,6 @@ export class FleetCoordinator {
     coordinator.#restartTimer = coordinator.#clock.setTimeout(() => coordinator.#scheduleReconcile(), 30_000);
     coordinator.#unsubscribers.push(coordinator.#registry.subscribeWithSnapshot(() => coordinator.#scheduleReconcile()));
     if (options.subscribeObservations !== undefined) coordinator.#unsubscribers.push(options.subscribeObservations(() => coordinator.#scheduleReconcile()));
-    coordinator.#unsubscribers.push(coordinator.#registry.subscribeActivityStops(event => {
-      if (coordinator.#restarting || coordinator.#queue.length + coordinator.#pendingStops >= MAX_QUEUE) return;
-      coordinator.#pendingStops++;
-      void coordinator.#serial(async () => {
-        if (!coordinator.#registry.isCurrentActivityStop(event)) return;
-        const current = coordinator.#registry.authorizeLaunch(event.session.instanceId, event.session.generation, "view");
-        if (current.status !== "ok" || !current.session.canView || current.session.busy !== false || current.session.inputRequired || current.session.ask !== undefined) return;
-        for (const recipient of coordinator.#state.recipients) coordinator.#enqueue(recipient, "activity_stop", event.session, undefined,
-          () => coordinator.#registry.isCurrentActivityStop(event));
-        await coordinator.#persist();
-      }).catch(() => undefined).finally(() => { coordinator.#pendingStops--; });
-    }));
     try {
       await coordinator.#serial(async () => { coordinator.#prune(); coordinator.#syncPullers(); await coordinator.#reconcile(); });
     } catch (error) {
@@ -571,6 +557,7 @@ export class FleetCoordinator {
     }
   }
   async #accept(grant: Grant, event: FleetFeedEvent): Promise<void> {
+    if (event.type === "stop") return; // Older sources still send these feed events.
     const knowledge = this.#known(grant.owner, grant.sourceId);
     if (event.type === "snapshot") {
       knowledge.sessions = new Map(event.sessions.map(session => [session.instanceId, session])); knowledge.state = "current"; knowledge.reported = true; knowledge.snapshot = true;
@@ -583,14 +570,6 @@ export class FleetCoordinator {
       knowledge.sessions.set(event.session.instanceId, event.session);
     } else if (event.type === "remove") {
       if (knowledge.sessions.get(event.instanceId)?.generation === event.generation) knowledge.sessions.delete(event.instanceId);
-    } else if (!this.#restarting) {
-      const current = knowledge.sessions.get(event.instanceId);
-      if (current?.generation === event.generation && current.requestId === undefined) {
-        for (const recipient of this.#state.recipients) {
-          if (recipient.owner === grant.owner && recipient.sources.includes(grant.sourceId)) this.#enqueue(recipient, "activity_stop", current, grant.sourceId,
-            () => knowledge.sessions.get(current.instanceId) === current && current.requestId === undefined);
-        }
-      }
     }
     await this.#reconcile();
   }
@@ -632,12 +611,12 @@ export class FleetCoordinator {
     this.#state.recipients = this.#state.recipients.filter(recipient => recipient.sources.length > 0 || recipient.outstanding.some(ask => ask.source !== undefined) || this.#queue.some(delivery => delivery.recipient === recipient) || this.#inflight.size > 0);
     await this.#persist();
   }
-  #enqueue(recipient: Recipient, type: FleetPushMessage["type"], session: FleetFeedSession & { source?: string }, sourceId?: string, valid?: () => boolean): boolean {
+  #enqueue(recipient: Recipient, type: FleetPushMessage["type"], session: FleetPendingAsk, sourceId?: string): boolean {
     const subscription = this.#subscription(recipient);
     const source = session.source ?? (sourceId === undefined ? undefined : this.#bindings.get(sourceId));
     const deliveries = this.#pendingDeliveries.get(recipient);
-    const key = type === "activity_stop" ? undefined : askKey({ ...session, ...(source === undefined ? {} : { source }), requestId: session.requestId! });
-    if (type !== "activity_stop" && deliveries?.[type].has(key!)) return true;
+    const key = askKey(session);
+    if (deliveries?.[type].has(key)) return true;
     if (subscription === undefined || this.#queue.length >= MAX_QUEUE ||
       (type === "attention" && recipient.outstanding.length + (deliveries?.attention.size ?? 0) >= MAX_FLEET_OUTSTANDING_ASKS)) return false;
     const pending = this.#pending(recipient);
@@ -651,19 +630,17 @@ export class FleetCoordinator {
         if (local !== undefined) body = this.#push.fleetLocalBody(local, subscription.detailLevel, this.#config.ownLabel);
       }
     }
-    const message = parseFleetPushMessage({ ...common, type, ...(type === "clear" || type === "attention" ? { requestId: session.requestId } : {}),
-      ...(type === "clear" ? {} : { title: type === "attention" ? "OMP session needs attention" : "OMP session activity stopped", ...(body === undefined ? {} : { body }) }) }, this.#labels);
-    if (message.type !== "activity_stop") {
-      const pending = deliveries ?? { attention: new Set<string>(), clear: new Set<string>() };
-      pending[message.type].add(key!);
-      this.#pendingDeliveries.set(recipient, pending);
-    }
+    const message = parseFleetPushMessage({ ...common, type, requestId: session.requestId,
+      ...(type === "clear" ? {} : { title: "OMP session needs attention", ...(body === undefined ? {} : { body }) }) }, this.#labels);
+    const reserved = deliveries ?? { attention: new Set<string>(), clear: new Set<string>() };
+    reserved[type].add(key);
+    this.#pendingDeliveries.set(recipient, reserved);
     const grantId = sourceId === undefined ? undefined : this.#grant(recipient.owner, sourceId)?.grantId;
-    this.#queue.push({ recipient, endpoint: subscription.endpoint, message, ...(grantId === undefined ? {} : { grantId }), ...(valid === undefined ? {} : { valid }) });
+    this.#queue.push({ recipient, endpoint: subscription.endpoint, message, ...(grantId === undefined ? {} : { grantId }) });
     return true;
   }
   #authorized(delivery: Delivery): boolean {
-    if (!this.#healthy || this.#stopped || delivery.valid?.() === false) return false;
+    if (!this.#healthy || this.#stopped) return false;
     const { recipient, message } = delivery;
     if (this.#subscription(recipient) === undefined) return false;
     if (message.type === "clear") {
@@ -728,7 +705,7 @@ export class FleetCoordinator {
           if (outcome === "delivered") {
             reconcile = true;
             // A graceful stop still records accepted in-flight sends before returning.
-            if (message.type !== "activity_stop") await this.#serial(async () => {
+            await this.#serial(async () => {
               if (!this.#state.recipients.includes(recipient)) return;
               const ask: FleetPendingAsk = { ...(message.source === undefined ? {} : { source: message.source }),
                 instanceId: message.instanceId, generation: message.generation, requestId: message.requestId };
@@ -737,7 +714,7 @@ export class FleetCoordinator {
               this.#schedulePersist();
             }, true);
           } else if (outcome === "skipped") reconcile = true;
-          else if (outcome === "failed" && message.type !== "activity_stop" && !this.#stopped && this.#healthy) {
+          else if (outcome === "failed" && !this.#stopped && this.#healthy) {
             // Keep the reservation through the cooldown: unrelated reconciles cannot hot-loop failures.
             this.#retryDeliveries.set(delivery, this.#clock.now() + DELIVERY_RETRY_MS);
             this.#armDeliveryRetry();
@@ -755,7 +732,6 @@ export class FleetCoordinator {
   }
   #releaseDelivery(delivery: Delivery): void {
     const { recipient, message } = delivery;
-    if (message.type === "activity_stop") return;
     const pending = this.#pendingDeliveries.get(recipient);
     pending?.[message.type].delete(askKey(message));
     if (pending?.attention.size === 0 && pending.clear.size === 0) this.#pendingDeliveries.delete(recipient);

@@ -73,7 +73,7 @@ interface FleetPhaseContext {
   finish(phase: AndroidPushPhase, result: Record<string, boolean | number | string>): Promise<void>;
   fixture(operation: "start" | PushFixtureCommand, role?: PushFixtureRole): Promise<void>;
   snapshot(predicate: (session: SessionMetadata) => boolean, role?: PushFixtureRole): Promise<SessionMetadata>;
-  delivered(session: SessionMetadata, kind?: "attention" | "activity_stop", detail?: PushDetailLevel): Promise<void>;
+  delivered(session: SessionMetadata, detail?: PushDetailLevel): Promise<void>;
   clear(timeout?: number, role?: PushFixtureRole): Promise<void>;
   wait<T>(name: string, observe: () => Promise<T | undefined>, timeout?: number): Promise<T>;
   assertion(message: string): Error;
@@ -124,7 +124,7 @@ export async function runFleetPushPhases(c: FleetPhaseContext, step?: FleetPushD
   const ask = async (role: "primary" | "remote", detail: PushDetailLevel = "session") => {
     await fixture("ask", role);
     const session = await snapshot(s => s.inputRequired, role);
-    await delivered(session, "attention", detail);
+    await delivered(session, detail);
     return session;
   };
   const cold = async (detail: PushDetailLevel = "session") => {
@@ -132,14 +132,14 @@ export async function runFleetPushPhases(c: FleetPhaseContext, step?: FleetPushD
   };
   const expiredTap = async (session: SessionMetadata) => {
     await r.replay(session);
-    const tap = await r.tap(session, "attention", true);
+    const tap = await r.tap(session, true);
     if (tap.launches !== 0 || tap.successful !== 0 || !tap.scrubbedBeforeNetwork || !tap.expired || tap.writable || tap.readOnly) {
       throw assertion("Fleet remote stale tap issued a launch or did not expire");
     }
   };
   const controlTap = async (role: "primary" | "remote") => {
     await cold(); const session = await ask(role);
-    const tap = await r.tap(session, "attention", false);
+    const tap = await r.tap(session, false);
     if (tap.launches !== 1 || tap.successful !== 1 || !tap.currentGeneration || !tap.currentRequest || !tap.scrubbedBeforeNetwork || !tap.writable) {
       throw assertion("Fleet tap did not launch the exact source and request");
     }
@@ -175,11 +175,11 @@ export async function runFleetPushPhases(c: FleetPhaseContext, step?: FleetPushD
       const concurrent = armBadge("concurrent", 2, true);
       await Promise.all([fixture("ask"), fixture("ask", "remote")]);
       const local = await snapshot(s => s.inputRequired), remote = await snapshot(s => s.inputRequired, "remote");
-      await delivered(local, "attention", detail); await delivered(remote, "attention", detail);
+      await delivered(local, detail); await delivered(remote, detail);
       await concurrent();
       await r.pause(21_000);
       // observe() also compares OS post timestamps: replacing the same request fails deduplication.
-      await delivered(local, "attention", detail); await delivered(remote, "attention", detail);
+      await delivered(local, detail); await delivered(remote, detail);
       let settled: () => Promise<void>;
       if (detail === "private") {
         // Private rows deliberately have identical title/body. Keep the concurrent OS/tag/badge

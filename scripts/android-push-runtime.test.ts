@@ -648,7 +648,7 @@ test("509 round2 runtime privacy conversion preserves ordinary notification erro
     const runtime = createAndroidPushRuntime(identity);
     runtime.dndOff = async () => true;
     await runtime.beginNotificationPhase("synthetic", "private_verified");
-    const error = await runtime.observe(session, "attention", "private").catch(error => error);
+    const error = await runtime.observe(session, "private").catch(error => error);
     expect(normalizeQualificationFailures(error)).toMatchObject([{ reason: "privacy_failed" }]);
     expect(privateQualificationFailureDiagnostic(error).map(entry => entry.message)).toContain(raw.message);
   } finally { for (const spy of spies) spy.mockRestore(); }
@@ -796,7 +796,7 @@ test("fleet replacement observation never hides forbidden content in a mismatche
     runtime.beforeEffect = async () => {}; runtime.dndOff = async () => true;
     await runtime.fleet.select(true);
     await runtime.beginNotificationPhase("synthetic", "fleet_private_verified");
-    expect(await runtime.observe(session, "attention", "private")).toMatchObject({ count: 0, forbiddenFound: true });
+    expect(await runtime.observe(session, "private")).toMatchObject({ count: 0, forbiddenFound: true });
   } finally { for (const spy of spies) spy.mockRestore(); }
 });
 
@@ -853,22 +853,22 @@ test("fleet attention diagnostics never hold a delivery verdict or stack unanswe
     await runtime.fleet.armBadgeObserver();
     jest.useFakeTimers();
     // The verdict returns while its sample still waits on the worker.
-    expect(await runtime.observe(session, "attention", "session")).toMatchObject({ count: 1 });
+    expect(await runtime.observe(session, "session")).toMatchObject({ count: 1 });
     await until(() => diagnosticReads === 1);
-    expect(await runtime.observe(session, "attention", "session")).toMatchObject({ count: 1 });
+    expect(await runtime.observe(session, "session")).toMatchObject({ count: 1 });
     expect(diagnostics()).toHaveLength(0);
     jest.advanceTimersByTime(3_000);
     await until(() => diagnostics().length === 1);
     expect(diagnostics()[0]).toMatchObject({ phase: "fleet_session_verified", remote: false, sample: 1, skipped: 0,
       workerDeferred: false, workerReadTimedOut: true, workerReadFailed: true, processReadFailed: false });
     // Still unanswered: the next sample keeps its device reads but does not ask the worker again.
-    await runtime.observe(session, "attention", "session");
+    await runtime.observe(session, "session");
     await until(() => diagnostics().length === 2);
     expect(diagnostics()[1]).toMatchObject({ sample: 2, skipped: 1, workerDeferred: true, workerReadTimedOut: false, workerReadFailed: true });
     expect(diagnosticReads).toBe(1);
     stalled.resolve({ result: { value: { workerReadFailed: false, workerCount: 1 } } });
     await Promise.resolve(); await Promise.resolve();
-    await runtime.observe(session, "attention", "session");
+    await runtime.observe(session, "session");
     await until(() => diagnostics().length === 3);
     expect(diagnostics()[2]).toMatchObject({ sample: 3, skipped: 0, workerDeferred: false, workerReadFailed: false, workerCount: 1 });
     expect(diagnosticReads).toBe(2);
@@ -1041,7 +1041,7 @@ test.each(["unchanged", "repost", "new-key", "request", "generation", "mismatch"
         workerReads++; return { result: { value: {
           count: !matches && scenario === "lag-empty" ? 0 : !matches && scenario === "lag-duplicate" ? 2 : 1,
           version: !matches && scenario === "lag-version" ? 2 : 3,
-          type: !matches && scenario === "lag-type" ? "activity_stop" : "attention",
+          type: !matches && scenario === "lag-type" ? "clear" : "attention",
           ...(!matches && scenario === "lag-source" ? { source: "synthetic-wrong-source" } : {}),
           instanceId: !matches && scenario === "lag-instance" ? "synthetic-other-instance" : session.instanceId,
           requestId: matches || lag ? session.ask?.requestId : "synthetic-other-request" } } };
@@ -1066,7 +1066,7 @@ test.each(["unchanged", "repost", "new-key", "request", "generation", "mismatch"
       expect(await runtime.notificationCleared(session)).toBe(false);
       expect(workerReads).toBe(0); // Never infer worker clearance from initial OS absence.
       records = [record];
-      expect((await runtime.observe(session, "attention", "private")).count).toBe(matches ? 1 : 0);
+      expect((await runtime.observe(session, "private")).count).toBe(matches ? 1 : 0);
       expect(workerReads).toBe(1);
       if (scenario === "phase") {
         records = []; await runtime.beginNotificationPhase("synthetic", "fleet_revocation_verified"); records = [record];
@@ -1080,22 +1080,22 @@ test.each(["unchanged", "repost", "new-key", "request", "generation", "mismatch"
       if (["missing", "reappeared"].includes(scenario)) {
         records = [];
         frozen = true;
-        expect((await runtime.observe(session, "attention", "private")).count).toBe(0);
+        expect((await runtime.observe(session, "private")).count).toBe(0);
         expect(workerReads).toBe(1);
         if (scenario === "reappeared") { records = [record]; frozen = false; }
       }
       if (scenario === "privacy") records = [{ ...record, text: PUSH_FIXTURE_ASK_BODY }];
       if (["unchanged", "request", "generation", "privacy"].includes(scenario)) frozen = true;
-      if (["repost", "new-key"].includes(scenario)) await expect(runtime.observe(session, "attention", "private")).rejects.toBeInstanceOf(QualificationFailure);
+      if (["repost", "new-key"].includes(scenario)) await expect(runtime.observe(session, "private")).rejects.toBeInstanceOf(QualificationFailure);
       else {
-        const observed = await runtime.observe(session, "attention", "private");
+        const observed = await runtime.observe(session, "private");
         expect(observed.count).toBe(["request", "generation", "missing", "persistent-mismatch"].includes(scenario) ? 0 : 1);
         expect(observed.forbiddenFound).toBe(scenario === "privacy");
       }
       expect(workerReads).toBe(lag || ["repost", "new-key", "phase", "reappeared", "mismatch", "late-snapshot", "persistent-mismatch"].includes(scenario) ? 2 : 1);
       if (lag || scenario === "mismatch") {
         frozen = true;
-        expect((await runtime.observe(session, "attention", "private")).count).toBe(1);
+        expect((await runtime.observe(session, "private")).count).toBe(1);
         expect(workerReads).toBe(2); // A proven record still needs no frozen-worker evaluation.
       }
     } finally { for (const spy of spies) spy.mockRestore(); }
@@ -1175,7 +1175,7 @@ test.each(["replacement", "no-clear", "wrong-clear", "old-post", "duplicates", "
       };
       await runtime.fleet.select(true); await runtime.beginNotificationPhase("synthetic", "fleet_restart_verified");
       records = [record];
-      expect((await runtime.observe(previous, "attention", "private")).count).toBe(1);
+      expect((await runtime.observe(previous, "private")).count).toBe(1);
       records = [{ ...record, postedAt: scenario === "old-post" ? 1 : 2 }];
       if (scenario === "duplicates") records.push({ ...records[0]!, key: "synthetic-concurrent" });
       data = { ...data, instanceId: scenario === "wrong-instance" ? "other" : previous.instanceId,
@@ -1194,14 +1194,14 @@ test.each(["replacement", "no-clear", "wrong-clear", "old-post", "duplicates", "
         }
         if (scenario === "handoff-post") {
           records = [{ ...record, postedAt: 3 }];
-          await expect(runtime.observe(current, "attention", "private")).rejects.toBeInstanceOf(QualificationFailure);
+          await expect(runtime.observe(current, "private")).rejects.toBeInstanceOf(QualificationFailure);
         } else if (scenario === "replacement" || scenario === "second-post" || scenario === "retry-boundary") {
-          expect((await runtime.observe(current, "attention", "private")).count).toBe(1);
+          expect((await runtime.observe(current, "private")).count).toBe(1);
           if (scenario === "second-post" || scenario === "retry-boundary") {
             if (scenario === "second-post") records = [{ ...record, postedAt: 3 }];
             else await runtime.pause(35_000);
-            await expect(runtime.observe(current, "attention", "private")).rejects.toBeInstanceOf(QualificationFailure);
-          } else expect((await runtime.observe(current, "attention", "private")).count).toBe(1);
+            await expect(runtime.observe(current, "private")).rejects.toBeInstanceOf(QualificationFailure);
+          } else expect((await runtime.observe(current, "private")).count).toBe(1);
         }
       }
       expect(closes).toBe(reads);
@@ -1582,7 +1582,7 @@ test.each(["blank-created-first", "other-created-first", "other-attached-first",
       runtime.lock = async () => {};
       runtime.pause = async () => { throw new Error("synthetic unclaimed target"); };
       if (scenario === "unclaimed" || scenario === "transition-diagnostic") {
-        const error = await runtime.tap(session, "attention", true).catch(error => error);
+        const error = await runtime.tap(session, true).catch(error => error);
         expect(error).toBeInstanceOf(Error);
         expect(error.message).not.toContain(unrelated);
         expect(error.message).not.toContain(identity.origin);
@@ -1594,7 +1594,7 @@ test.each(["blank-created-first", "other-created-first", "other-attached-first",
         expect(counts.duplicatePausedPages).toBe(0);
         expect(attached).toHaveLength(scenario === "unclaimed" ? 0 : 1);
       } else {
-        expect(await runtime.tap(session, "attention", true)).toMatchObject({ launches: 0, successful: 0,
+        expect(await runtime.tap(session, true)).toMatchObject({ launches: 0, successful: 0,
           scrubbedBeforeNetwork: true, writable: false, readOnly: false, expired: true });
         expect(attached).toEqual([targetId]);
         expect(events.filter(event => event === "network")).toHaveLength(1);
@@ -1708,7 +1708,7 @@ test.each(["page", "gesture", "worker", "same-target-tap", "pinned-session", "ra
         runtime.assertNotificationOwnership = async () => {};
         runtime.lock = async () => {};
         await runtime.snapshot("synthetic", "remote");
-        expect(await runtime.tap(session, "attention", true)).toMatchObject({
+        expect(await runtime.tap(session, true)).toMatchObject({
           launches: 0, successful: 0, scrubbedBeforeNetwork: true, expired: true, writable: false, readOnly: false,
         });
         expect(calls.filter(call => call.method === "Network.enable")).toHaveLength(1);

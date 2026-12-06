@@ -102,8 +102,7 @@ const CLOSE_SETTLE_MS = 2_000;
 const shownAtByTag = new Map<string, number>();
 
 function matchesRequest(notification: Notification, requestId: string): boolean {
-  const intent = parseNotificationData(notification.data);
-  return intent?.kind === "attention" && intent.requestId === requestId;
+  return parseNotificationData(notification.data)?.requestId === requestId;
 }
 
 function describeNotifications(notifications: readonly Notification[]): FleetDisplayedNotification[] {
@@ -153,7 +152,7 @@ async function executeEffects(effects: readonly FleetEffect[], message?: Attenti
         type: message.type,
         ...(message.version === FLEET_PUSH_VERSION && message.source !== undefined ? { source: message.source } : {}),
         instanceId: message.instanceId,
-        ...(message.type === "attention" ? { requestId: message.requestId } : { generation: message.generation }),
+        requestId: message.requestId,
       },
     } satisfies NotificationOptions & { readonly renotify: boolean };
     await worker.registration.showNotification(message.title, options);
@@ -206,16 +205,15 @@ function isNotificationRouteAccepted(value: unknown): boolean {
  * navigates a window: Chromium reports a window client's creation URL, not the route the page later
  * reached through the history API (ADR-018 amendment). On a Pixel 10 Pro (Android 17, Chrome 154)
  * a live `/client/` collaboration in the installed WebAPK reported `/`, and navigating it reloaded
- * the document, which dropped the live client and any unsent composer text and relaunched View.
+ * the document and dropped the live client and any unsent composer text.
  */
-async function routeInPage(client: WindowClient, data: unknown): Promise<boolean> {
+async function routeInPage(client: WindowClient, data: unknown, version: 2 | 3): Promise<boolean> {
   const channel = new MessageChannel();
   const { promise, resolve } = Promise.withResolvers<boolean>();
   const timeout = setTimeout(() => resolve(false), NOTIFICATION_ROUTE_ACCEPT_MS);
   channel.port1.onmessage = event => resolve(isNotificationRouteAccepted(event.data));
   try {
-    const intent = parseNotificationData(data);
-    client.postMessage({ type: "omp-notification-route", version: intent?.source === undefined ? PUSH_API_VERSION : FLEET_PUSH_VERSION, data }, [channel.port2]);
+    client.postMessage({ type: "omp-notification-route", version, data }, [channel.port2]);
   } catch {
     resolve(false);
   }
@@ -242,7 +240,8 @@ worker.addEventListener("notificationclick", event => {
           () => true,
           () => false,
         );
-        if (intent === undefined ? focused : await routeInPage(client, data)) return;
+        if (intent === undefined ? focused :
+          await routeInPage(client, data, intent.source === undefined ? PUSH_API_VERSION : FLEET_PUSH_VERSION)) return;
       }
       await worker.clients.openWindow(intent === undefined ? "/" : notificationRoutePath(intent));
     })(),

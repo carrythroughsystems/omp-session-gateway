@@ -70,12 +70,11 @@ class CapturingPush implements PushTransport {
     worker.state = reduction.state;
     for (const effect of reduction.effects) {
       if (effect.kind === "close") worker.displayed = worker.displayed.filter(value =>
-        value.tag !== effect.tag || value.intent.kind !== "attention" || value.intent.requestId !== effect.requestId);
-      if (effect.kind === "show" && message.type !== "clear") {
+        value.tag !== effect.tag || value.intent.requestId !== effect.requestId);
+      if (effect.kind === "show" && message.type === "attention") {
         worker.displayed = worker.displayed.filter(value => value.tag !== effect.tag);
-        worker.displayed.push({ tag: effect.tag, intent: message.type === "attention" ?
-          { kind: "attention", ...(message.source === undefined ? {} : { source: message.source }), instanceId: message.instanceId, requestId: message.requestId } :
-          { kind: "activity_stop", ...(message.source === undefined ? {} : { source: message.source }), instanceId: message.instanceId, generation: message.generation } });
+        worker.displayed.push({ tag: effect.tag,
+          intent: { kind: "attention", ...(message.source === undefined ? {} : { source: message.source }), instanceId: message.instanceId, requestId: message.requestId } });
       }
     }
     this.workers.set(subscription.endpoint, worker);
@@ -513,15 +512,8 @@ describe("two real fleet gateways over loopback", () => {
     expect(f.transport.calls.slice(offset).every(call => call.effects.some(effect => effect.kind === "close" && effect.tag === remoteTag && effect.requestId === remoteAsk))).toBe(true);
 
     offset = f.transport.calls.length;
-    f.remote.snapshot.busy = true; await f.studio.poller.poll();
-    f.remote.snapshot.busy = false; await f.studio.poller.poll();
-    await until(() => f.transport.calls.length >= offset + 2); await settled(f.home.coordinator!);
-    expect(f.transport.calls.slice(offset).every(call => call.message.type === "activity_stop" && call.message.source === binding)).toBe(true);
-    expect(f.transport.displayed(sessionDevice).find(value => value.tag === remoteTag)?.intent.kind).toBe("activity_stop");
-    expect(f.feeds.calls.flatMap(call => call.events).filter(event => event.type === "stop")).toHaveLength(1);
-
     f.remote.snapshot.inputRequired = true; await f.studio.poller.poll();
-    await until(() => f.transport.calls.length >= offset + 4); await settled(f.home.coordinator!);
+    await until(() => f.transport.calls.length >= offset + 2); await settled(f.home.coordinator!);
     const revokedAsk = ask(f.studio.registry);
     expect(f.transport.displayed(sessionDevice).find(value => value.tag === remoteTag)?.intent).toMatchObject({ kind: "attention", requestId: revokedAsk });
     const live = f.feeds.calls.filter(call => call.grantId === grant.grantId && !call.closed).at(-1)!;
@@ -541,7 +533,7 @@ describe("two real fleet gateways over loopback", () => {
     f.local.snapshot.inputRequired = false; await f.home.poller.poll(); await settled(f.home.coordinator!);
     f.remote.snapshot.inputRequired = true; f.resolvedHost.snapshot.inputRequired = true;
     await f.studio.poller.poll();
-    await until(() => f.transport.displayed(sessionDevice).filter(value => value.intent.kind === "attention").length === 2);
+    await until(() => f.transport.displayed(sessionDevice).length === 2);
     await settled(f.home.coordinator!);
     const unchangedAsk = ask(f.studio.registry), resolvedAsk = ask(f.studio.registry, resolved);
     const old = f.transport.for(sessionDevice).at(-1)!.message;
@@ -564,7 +556,7 @@ describe("two real fleet gateways over loopback", () => {
       expect(reduceFleetPush(worker.state, old, worker.displayed, f.clock.now()).effects).toEqual([]);
     }
     expect(restart.every(call => call.message.seq.epoch > old.seq.epoch)).toBe(true);
-    expect(restart.some(call => call.message.type === "activity_stop" || call.message.type === "attention" && call.message.instanceId === shared)).toBe(false);
+    expect(restart.some(call => call.message.type === "attention" && call.message.instanceId === shared)).toBe(false);
     expect(ask(f.studio.registry)).toBe(unchangedAsk);
     offset = f.transport.calls.length;
     await f.restartHome();
@@ -590,7 +582,7 @@ describe("two real fleet gateways over loopback", () => {
     expect(f.transport.displayed(sessionDevice)).toEqual([]);
 
     f.remote.snapshot.inputRequired = true; await f.studio.poller.poll();
-    await until(() => f.transport.displayed(sessionDevice).some(value => value.intent.kind === "attention"));
+    await until(() => f.transport.displayed(sessionDevice).length > 0);
     await settled(f.home.coordinator!); const outstanding = ask(f.studio.registry); offset = f.transport.calls.length;
     await f.studio.server.stop(true);
     await until(async () => (await f.home.coordinator!.status("dev-localhost")).sources[0]!.state === "stale");

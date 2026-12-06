@@ -12,6 +12,8 @@ import {
   reduceLegacyPush,
   type FleetDisplayedNotification,
   type FleetEffect,
+  type FleetPushMessage,
+  type AttentionPushMessage,
   type FleetReduction,
   type FleetWorkerState,
   type NotificationLaunchIntent,
@@ -30,15 +32,12 @@ function fleetMessage(step: Json) {
     type: step.type, instanceId: step.instanceId, generation: 1,
   };
   if (step.type === "attention") return parseFleetPushMessage({ ...session, requestId: step.requestId, title: "OMP session needs attention" });
-  if (step.type === "activity_stop") return parseFleetPushMessage({ ...session, title: "OMP session activity stopped" });
   return parseFleetPushMessage({ ...session, requestId: step.requestId });
 }
 
-function intentOf(message: { readonly type: string; readonly source?: string; readonly instanceId: string; readonly requestId?: string }): NotificationLaunchIntent {
-  const source = message.source === undefined ? {} : { source: message.source };
-  return message.type === "attention"
-    ? { kind: "attention", ...source, instanceId: message.instanceId, requestId: message.requestId! }
-    : { kind: "activity_stop", ...source, instanceId: message.instanceId, generation: 1 };
+function intentOf(message: FleetPushMessage | AttentionPushMessage): NotificationLaunchIntent | undefined {
+  if (message.type !== "attention") return undefined;
+  return { kind: "attention", ...("source" in message ? { source: message.source } : {}), instanceId: message.instanceId, requestId: message.requestId };
 }
 
 /** A stand-in notification surface: one notification per tag, replaced on show. */
@@ -55,7 +54,7 @@ function run(scenario: (typeof vectors.scenarios)[number]) {
       if (effect.kind === "badge") badge = [effect.count, effect.complete];
       else if (effect.kind === "close") {
         const current = displayed.get(effect.tag);
-        if (current?.intent.kind === "attention" && current.intent.requestId === effect.requestId) displayed.delete(effect.tag);
+        if (current?.intent.requestId === effect.requestId) displayed.delete(effect.tag);
       } else {
         if (!displayed.has(effect.tag) || effect.renotify) alerts++;
         displayed.set(effect.tag, { tag: effect.tag, intent: shown! });
@@ -73,9 +72,9 @@ function run(scenario: (typeof vectors.scenarios)[number]) {
     } else if ("legacy" in step) {
       const legacy = step.legacy as Json;
       const message = parseAttentionPushMessage({
-        version: 2, ...legacy, ...(legacy.type === "clear" ? {} : { generation: 1, title: legacy.type === "attention" ? "OMP session needs attention" : "OMP session activity stopped" }),
+        version: 2, ...legacy, ...(legacy.type === "clear" ? {} : { generation: 1, title: "OMP session needs attention" }),
       });
-      apply(reduceLegacyPush(state, message, surface, now), message.type === "clear" ? undefined : intentOf(message));
+      apply(reduceLegacyPush(state, message, surface, now), intentOf(message));
     } else {
       const reconcile = step.reconcile as Json;
       const message = parseFleetReconcileMessage({
@@ -92,7 +91,7 @@ function run(scenario: (typeof vectors.scenarios)[number]) {
   }
   const describe = (notification: FleetDisplayedNotification): string => {
     const { intent } = notification;
-    return `${notification.tag}|${intent.kind}|${intent.kind === "attention" ? intent.requestId : intent.generation}`;
+    return `${notification.tag}|${intent.kind}|${intent.requestId}`;
   };
   return { displayed: [...displayed.values()].map(describe).sort(), badge, alerts, state };
 }

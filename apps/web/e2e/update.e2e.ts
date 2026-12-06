@@ -289,7 +289,9 @@ for (const order of ["the failure settles first", "a collaboration mounts first"
 }
 
 test("an updated PWA keeps a routed notification until its snapshot resolves", async ({ page }) => {
-  const fixture = await startDashboardFixture([session()]);
+  const current = session();
+  const requestId = "upgrade-live-request-0001";
+  const fixture = await startDashboardFixture([{ ...current, inputRequired: true, ask: { requestId, since: current.lastSeenAt } }]);
   await installLoadCounter(page);
   await installSilentWebSocket(page);
 
@@ -297,7 +299,7 @@ test("an updated PWA keeps a routed notification until its snapshot resolves", a
     await page.goto(fixture.origin);
     await waitForControlledWorker(page);
     const snapshot = await holdRoute(page, "**/api/v1/sessions", route => route.continue());
-    await page.goto(`${fixture.origin}/collab/pwa-upgrade-0001?activity=stopped&generation=1`);
+    await page.goto(`${fixture.origin}/collab/${current.instanceId}?request=${requestId}`);
     await snapshot.arrived;
     expect(await loadCount(page)).toBe(2);
 
@@ -307,7 +309,7 @@ test("an updated PWA keeps a routed notification until its snapshot resolves", a
     snapshot.release();
     await expect(page.locator(".conn-chip")).toBeVisible();
     await expect(page).toHaveURL(`${fixture.origin}/client/`);
-    expect(fixture.launchRequests).toEqual([{ instanceId: "pwa-upgrade-0001", generation: 1, mode: "view" }]);
+    expect(fixture.launchRequests).toEqual([{ instanceId: current.instanceId, generation: current.generation, mode: "control", requestId }]);
     expect(await loadCount(page)).toBe(2);
   } finally {
     await fixture.stop();
@@ -322,8 +324,8 @@ test("an updated PWA applies its deferred update once a routed notification expi
     await page.goto(fixture.origin);
     await waitForControlledWorker(page);
     const snapshot = await holdRoute(page, "**/api/v1/sessions", route => route.continue());
-    // Generation 2 no longer matches the live generation-1 session, so the route resolves as expired.
-    await page.goto(`${fixture.origin}/collab/pwa-upgrade-0001?activity=stopped&generation=2`);
+    // The live session no longer has this request, so the route resolves as expired.
+    await page.goto(`${fixture.origin}/collab/pwa-upgrade-0001?request=upgrade-expired-request-0001`);
     await snapshot.arrived;
 
     await upgradeThroughActivation(page, fixture);

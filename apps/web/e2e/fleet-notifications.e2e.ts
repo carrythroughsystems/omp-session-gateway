@@ -214,7 +214,7 @@ test("stale, revoked, unknown and rebound-origin fleet taps never reach any laun
   } finally { await page.close(); await Promise.all([home.stop(), away.stop()]); }
 });
 
-test("a remote stop revalidates only its exact source and opens View", { tag: ["@core", "@serviceworker"] }, async ({ page }) => {
+test("a remote request revalidates only its exact source and opens Control", { tag: ["@core", "@serviceworker"] }, async ({ page }) => {
   const home = await startDashboardFixture([{ ...shared, title: "Home collision" }]);
   const away = await startDashboardFixture([shared]);
   configure(home, away);
@@ -223,10 +223,10 @@ test("a remote stop revalidates only its exact source and opens View", { tag: ["
   fleetApi(home, away);
   const binding = await fleetSourceBinding("remote", away.origin);
   try {
-    await page.goto(`${home.origin}/collab/${shared.instanceId}?activity=stopped&generation=${shared.generation}&source=${binding}`);
+    const requestId = shared.ask!.requestId;
+    await page.goto(`${home.origin}/collab/${shared.instanceId}?request=${requestId}&source=${binding}`);
     await expect(page.locator(".shell-host")).toHaveText("Studio");
-    await expect(page.getByRole("textbox", { name: "Read-only session — watching only", exact: true })).toBeDisabled();
-    expect(away.launchRequests).toEqual([{ instanceId: shared.instanceId, generation: shared.generation, mode: "view" }]);
+    expect(away.launchRequests).toEqual([{ instanceId: shared.instanceId, generation: shared.generation, mode: "control", requestId }]);
     expect(home.launchRequests).toHaveLength(0);
     const storage = await storageContents(page);
     home.assertNoCapabilityMaterial(storage);
@@ -326,7 +326,7 @@ for (const surface of ["view", "ask", "composer", "photo", "speech", "first-task
         await page.getByRole("button", { name: "Main", exact: true }).click();
         await page.getByRole("button", { name: "OMP", exact: true }).click();
         await page.getByRole("textbox", { name: "First task (optional)" }).fill(task);
-        await tap(page, { version: 3, type: "activity_stop", source: "X".repeat(22), instanceId: current.instanceId, generation: 1 });
+        await tap(page, { version: 3, type: "attention", source: "X".repeat(22), instanceId: current.instanceId, requestId: "fleet_expired_request_0001" });
         await expect(page.getByRole("textbox", { name: "First task (optional)" })).toHaveValue(task);
         await page.getByRole("button", { name: "Create and open Control", exact: true }).click();
       } else {
@@ -375,7 +375,7 @@ for (const surface of ["view", "ask", "composer", "photo", "speech", "first-task
       await page.evaluate(() => Reflect.set(window, "__fleetSameDocument", true));
       const launches = away.launchRequests.length;
       const reads = api.calls.filter(call => call.path.endsWith("/status")).length;
-      await tap(page, { version: 3, type: "activity_stop", source: binding, instanceId: current.instanceId, generation: current.generation });
+      await tap(page, { version: 3, type: "attention", source: binding, instanceId: current.instanceId, requestId: "fleet_expired_request_0001" });
       await expect.poll(() => api.calls.filter(call => call.path.endsWith("/status")).length).toBeGreaterThan(reads);
       // A stale alert for a colliding instance cannot tear down the live client either.
       await tap(page, { version: 3, type: "attention", source: "X".repeat(22), instanceId: current.instanceId, requestId: "fleet_expired_request_0001" });

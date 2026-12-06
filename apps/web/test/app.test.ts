@@ -1912,10 +1912,10 @@ describe("dashboard attention and notifications", () => {
   test("scrubs malformed notification routes before any fetch without attempting a launch", async () => {
     const harness = await bootApp({
       permission: "denied",
-      pathname: "/collab/activity-session-0001",
-      search: "?activity=stopped&generation=01",
+      pathname: "/collab/attention-session-0001",
+      search: "?request=short",
       suffix: "malformed-notification-route",
-      initialSessions: [session("activity-session-0001")],
+      initialSessions: [session("attention-session-0001", { inputRequired: true })],
     });
     expect(harness.fetchLocations.every(path => path === "/")).toBeTrue();
     expect(harness.replacedPaths).toEqual(["/"]);
@@ -1925,17 +1925,18 @@ describe("dashboard attention and notifications", () => {
     expect(harness.elements.statusBanner.dataset.kind).toBe("expired");
   });
 
-  test("rejects changed, gone, and unavailable activity-stop sessions without launching", async () => {
+  test("rejects changed, gone, and unavailable requests without launching", async () => {
+    const previous = session("attention-session-0001", { inputRequired: true });
     for (const [name, current] of [
-      ["changed", session("activity-session-0001", { generation: 2 })],
+      ["changed", { ...previous, generation: 2, ask: { ...previous.ask!, requestId: "attention-replacement-0001" } }],
       ["gone", undefined],
-      ["unavailable", session("activity-session-0001", { canView: false, canControl: false })],
+      ["unavailable", { ...previous, canControl: false }],
     ] as const) {
       const harness = await bootApp({
         permission: "denied",
-        pathname: "/collab/activity-session-0001",
-        search: "?activity=stopped&generation=1",
-        suffix: `stale-activity-${name}`,
+        pathname: `/collab/${previous.instanceId}`,
+        search: `?request=${previous.ask!.requestId}`,
+        suffix: `stale-request-${name}`,
         initialSessions: current === undefined ? [] : [current],
       });
       expect(harness.fetchLocations.every(path => path === "/")).toBeTrue();
@@ -3231,7 +3232,7 @@ describe("fleet directory bindings", () => {
     for (const exit of ["cancel", "discard"] as const) {
       test(`issue479: ${exit} clears a button-less ${entry} launch banner`, async () => {
         const gate = Promise.withResolvers<void>();
-        const home = session(`followups-${entry}-${exit}`);
+        const home = session(`followups-${entry}-${exit}`, { inputRequired: entry === "notification" });
         let launches = 0;
         const harness = await bootApp({
           permission: "denied", initialSessions: [home], suffix: `followups-${entry}-${exit}`,
@@ -3248,7 +3249,7 @@ describe("fleet directory bindings", () => {
             const show = new Event("pageshow");
             Object.defineProperty(show, "persisted", { value: true });
             harness.window.dispatchEvent(show);
-          } else harness.notify({ version: 2, type: "activity_stop", instanceId: home.instanceId, generation: home.generation });
+          } else harness.notify({ version: 2, type: "attention", instanceId: home.instanceId, requestId: home.ask!.requestId });
           await settleUntil(() => launches === (entry === "resume" ? 2 : 1), 100);
           expect(harness.elements.statusBanner.dataset.kind).toBe("loading");
           expect(harness.body.querySelector(".gateway-shell")).toBeNull();
@@ -3286,22 +3287,22 @@ describe("fleet directory bindings", () => {
   });
 
   test("issue479-review: a superseded route cannot unlock a newer pending route", async () => {
-    const first = session("route-owner-first");
-    const second = session("route-owner-second");
+    const first = session("route-owner-first", { inputRequired: true });
+    const second = session("route-owner-second", { inputRequired: true });
     const firstGate = Promise.withResolvers<void>();
     const secondGate = Promise.withResolvers<void>();
     const harness = await bootApp({
       permission: "denied", initialSessions: [first, second], suffix: "route-owner-sequence",
       launchResponse: async (path, init) => {
         await (path.includes(first.instanceId) ? firstGate.promise : secondGate.promise);
-        const body = JSON.parse(String(init.body)) as { mode: string; generation: number };
-        return Response.json({ ...body, capability: ["VIEW", "CANARY", "VALUE", "0000000000000000"].join("__") });
+        const { mode, generation } = JSON.parse(String(init.body)) as { mode: string; generation: number };
+        return Response.json({ mode, generation, capability: ["CONTROL", "CANARY", "VALUE", "0000000000000000"].join("__") });
       },
     });
     try {
-      harness.notify({ version: 2, type: "activity_stop", instanceId: first.instanceId, generation: first.generation });
+      harness.notify({ version: 2, type: "attention", instanceId: first.instanceId, requestId: first.ask!.requestId });
       await settleUntil(() => harness.launchRequests.length === 1, 100);
-      harness.notify({ version: 2, type: "activity_stop", instanceId: second.instanceId, generation: second.generation });
+      harness.notify({ version: 2, type: "attention", instanceId: second.instanceId, requestId: second.ask!.requestId });
       await settleUntil(() => harness.launchRequests.length === 2, 100);
       expect(harness.launchRequests[0]!.init.signal!.aborted).toBeTrue();
       firstGate.resolve();
@@ -3323,13 +3324,13 @@ describe("fleet directory bindings", () => {
 
   for (const action of ["scope", "launch"] as const) {
     test(`issue479-review: ${action} releases an unresolved notification route lock`, async () => {
-      const home = session(`route-abandoned-${action}`);
+      const home = session(`route-abandoned-${action}`, { inputRequired: true });
       const harness = await bootApp({
-        permission: "denied", initialSessions: [home], suffix: `route-abandoned-${action}`,
+        permission: "denied", initialSessions: [home, session("unrelated-working-session")], suffix: `route-abandoned-${action}`,
         launchResponse: async () => new Response(null, { status: 503 }),
       });
       try {
-        harness.notify({ version: 2, type: "activity_stop", instanceId: home.instanceId, generation: home.generation });
+        harness.notify({ version: 2, type: "attention", instanceId: home.instanceId, requestId: home.ask!.requestId });
         if (action === "scope") harness.elements.hostPicker.dispatchEvent(new Event("change"));
         harness.elements.sessionList.querySelector(".working-row")!.dispatchEvent(new Event("click"));
         await settleUntil(() => harness.elements.statusBanner.dataset.kind === "offline", 100);
@@ -4560,7 +4561,9 @@ describe("fleet directory bindings", () => {
     expect(harness.embedCalls).toHaveLength(0);
     harness.elements.hostPicker.value = "remote\0https://remote.example";
     harness.elements.hostPicker.dispatchEvent(new Event("change"));
-    harness.notify({ version: 2, type: "activity_stop", instanceId: same.instanceId, generation: 1 });
+    const asking = session(same.instanceId, { inputRequired: true });
+    harness.setList(2, [asking]);
+    harness.notify({ version: 2, type: "attention", instanceId: same.instanceId, requestId: asking.ask!.requestId });
     await settleUntil(() => harness.embedCalls.length === 1, 100);
     expect(harness.embedCalls).toHaveLength(1);
     expect(harness.launchRequests[1]?.path).toBe(`/api/v1/sessions/${same.instanceId}/launch`);
@@ -5826,8 +5829,8 @@ describe("fleet background notifications", () => {
       clientConfigResponse: () => Response.json(config), initialSessions: [], remoteSessions: [],
       fleetResponse: api.respond, suffix: "fleet-404-config-change",
     });
-    const data = { version: 3, type: "activity_stop",
-      source: await fleetSourceBinding("remote", "https://remote.example"), instanceId: "absent-session", generation: 1 };
+    const data = { version: 3, type: "attention",
+      source: await fleetSourceBinding("remote", "https://remote.example"), instanceId: "absent-session", requestId: "absent-request-identity" };
     try {
       await settleUntil(() => api.calls.length === 1, 1_000);
       for (let turn = 0; turn < 1_000; turn++) await Promise.resolve();
@@ -6170,7 +6173,7 @@ describe("fleet background notifications", () => {
   });
 
   test("fleet badge reconciliation does not discard a remote tap's in-flight launch", async () => {
-    const current = session("fleet-reconcile-during-launch");
+    const current = session("fleet-reconcile-during-launch", { inputRequired: true });
     const api = notificationApi([{ sourceId: "remote", state: "current", selected: true, grantId: fleetGrantId, expiresAt: fleetExpiry() }]);
     const launchGate = Promise.withResolvers<void>();
     const snapshotEntered = Promise.withResolvers<void>();
@@ -6188,9 +6191,9 @@ describe("fleet background notifications", () => {
     try {
       await settleUntil(() => harness.workerMessages.some(message =>
         (message as { type: string }).type === "omp-notification-reconcile"), 1_000);
-      harness.notify({ version: 3, type: "activity_stop",
+      harness.notify({ version: 3, type: "attention",
         source: await fleetSourceBinding("remote", "https://remote.example"),
-        instanceId: current.instanceId, generation: current.generation });
+        instanceId: current.instanceId, requestId: current.ask!.requestId });
       await settleUntil(() => harness.launchRequests.length === 1, 1_000);
       blockSnapshot = true;
       harness.elements.settingsButton.dispatchEvent(new Event("click"));
@@ -6472,7 +6475,7 @@ describe("fleet background notifications", () => {
     harness.setVisibility("hidden");
   });
 
-  test("remote taps use only that host's fresh snapshot and broker, keep an already open Control, and stop never upgrades", async () => {
+  test("remote taps use only that host's fresh snapshot and broker and keep an already open Control", async () => {
     const current = session("exact-source-tap-001", { inputRequired: true, generation: 3 });
     const api = notificationApi([{ sourceId: "remote", state: "current", selected: true, grantId: fleetGrantId, expiresAt: fleetExpiry() }]);
     const harness = await bootApp({
@@ -6487,8 +6490,8 @@ describe("fleet background notifications", () => {
     expect(JSON.parse(String(harness.launchRequests[0]!.init.body))).toEqual({ mode: "control", generation: 3, requestId: current.ask!.requestId });
     harness.notify(attention);
     await settleUntil(() => api.calls.filter(call => call.path.endsWith("/status")).length >= 4, 1_000);
-    harness.notify({ version: 3, type: "activity_stop", source, instanceId: current.instanceId, generation: 3 });
     for (let turn = 0; turn < 1_000; turn++) await Promise.resolve();
+    expect(harness.launchRequests).toHaveLength(1);
     expect(harness.embedCalls).toHaveLength(1);
     expect(harness.disposals.count).toBe(0);
     expect(harness.reloads.count).toBe(0);

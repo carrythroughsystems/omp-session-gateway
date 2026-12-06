@@ -490,7 +490,7 @@ Registers or updates (`POST`) or removes (`DELETE`) a browser Web Push subscript
 
 #### Web Push notification envelopes
 
-For subscriptions without remote fleet sources selected, the encrypted Web Push payload (`aes128gcm`, `urgency: "high"`, `TTL: 300` seconds, 10-second send timeout, no `Topic` header, VAPID `sub` set to `https://github.com/carrythroughsystems/omp-session-gateway` so Apple push servers accept the JWT) is one of three Push v2 shapes (`parseAttentionPushMessage`):
+For subscriptions without remote fleet sources selected, the encrypted Web Push payload (`aes128gcm`, `urgency: "high"`, `TTL: 300` seconds, 10-second send timeout, no `Topic` header, VAPID `sub` set to `https://github.com/carrythroughsystems/omp-session-gateway` so Apple push servers accept the JWT) is one of two Push v2 shapes (`parseAttentionPushMessage`):
 
 ```json
 {
@@ -505,15 +505,6 @@ For subscriptions without remote fleet sources selected, the encrypted Web Push 
 }
 {
   "version": 2,
-  "type": "activity_stop",
-  "instanceId": "metadata-instance-id",
-  "generation": 3,
-  "pendingAskCount": 0,
-  "title": "OMP session activity stopped",
-  "body": "Fix payment retry logic · checkout-service"
-}
-{
-  "version": 2,
   "type": "clear",
   "instanceId": "metadata-instance-id",
   "requestId": "opaque-in-memory-request-id",
@@ -521,10 +512,10 @@ For subscriptions without remote fleet sources selected, the encrypted Web Push 
 }
 ```
 
-- `pendingAskCount` is `0`–`1,000` (`MAX_PUSH_PENDING_COUNT`). Presentation fields are built at send time (`<= 256` code points with Private Use Area glyphs stripped) and never persisted: `body` is omitted at `private`, and `preview` falls back to `session` when `ask.preview` is absent (`activity_stop` has no `requestId` and uses `session` at `preview`).
-- Service-worker notification `data` (`parseNotificationData`) contains `{ version: 2, type: "attention", instanceId, requestId }` or `{ version: 2, type: "activity_stop", instanceId, generation }`.
-- Fallback click routes (`parseNotificationRoute`) are `GET /collab/:instanceId?request=:requestId` (**Control**) and `GET /collab/:instanceId?activity=stopped&generation=:generation` (read-only **View**). Valid routes serve the `no-store` `/` shell and scrub to `/` before networking; duplicate, mixed, extra, fragment-bearing, or malformed parameters are rejected (`400 bad_request`), and capabilities never enter push payloads, notification data, routes, worker messages, or history.
-- Pacing, tag replacement, badge updates, stop triggers, and click revalidation semantics are specified in [Notification lifecycle](ATTENTION_SPEC.md#notification-lifecycle), [Activity-stop notifications](ATTENTION_SPEC.md#activity-stop-notifications), and [Notification tap](ATTENTION_SPEC.md#notification-tap).
+- `pendingAskCount` is `0`–`1,000` (`MAX_PUSH_PENDING_COUNT`). Presentation fields are built at send time (`<= 256` code points with Private Use Area glyphs stripped) and never persisted: `body` is omitted at `private`, and `preview` falls back to `session` when `ask.preview` is absent.
+- Service-worker notification `data` (`parseNotificationData`) contains `{ version: 2, type: "attention", instanceId, requestId }`.
+- The fallback click route (`parseNotificationRoute`) is `GET /collab/:instanceId?request=:requestId` (**Control**). A valid route serves the `no-store` `/` shell and scrubs to `/` before networking; duplicate, extra, fragment-bearing, or malformed parameters are rejected (`400 bad_request`), and capabilities never enter push payloads, notification data, routes, worker messages, or history.
+- Pacing, tag replacement, badge updates, and click revalidation are specified in [Notification lifecycle](ATTENTION_SPEC.md#notification-lifecycle) and [Notification tap](ATTENTION_SPEC.md#notification-tap).
 
 ### Fleet notifications
 
@@ -570,23 +561,22 @@ Source machine feed (`GET /api/v1/notification-feed`):
 { "version": 1, "type": "snapshot", "owner": "<43-char owner digest>", "expiresAt": "2026-12-07T00:00:00.000Z", "sessions": [{ "instanceId": "metadata-instance-id", "generation": 3, "requestId": "opaque-request-id" }] }
 { "version": 1, "type": "upsert", "session": { "instanceId": "metadata-instance-id", "generation": 3 } }
 { "version": 1, "type": "remove", "instanceId": "metadata-instance-id", "generation": 3 }
-{ "version": 1, "type": "stop", "instanceId": "metadata-instance-id", "generation": 3 }
 ```
 
-- `requestId` is present iff the session is waiting and **Control**-capable, `stop` is live-only, and `owner` is the 43-character base64url SHA-256 of `"omp-fleet-owner-v1" ‖ 0x00 ‖ coordinatorOrigin ‖ 0x00 ‖ login`.
+- `requestId` is present iff the session is waiting and **Control**-capable, and `owner` is the 43-character base64url SHA-256 of `"omp-fleet-owner-v1" ‖ 0x00 ‖ coordinatorOrigin ‖ 0x00 ‖ login`.
+- Feed compatibility: older sources can still emit `{ version: 1, type: "stop", instanceId, generation }`. The parser accepts this exact shape and the coordinator ignores it without closing the feed or sending a push. Current sources do not emit it.
 
 Fleet push envelopes (`version: 3`, `parseFleetPushMessage`, under 3 KiB JSON, high urgency, 5-minute TTL, no `Topic`):
 
 ```json
 { "version": 3, "type": "attention", "source": "xeffoL_kxqTcht3AiIR0FT", "instanceId": "aaaa1111bbbb2222", "generation": 3, "requestId": "req_0123456789abcdef", "seq": { "epoch": 7, "n": 42 }, "badge": { "count": 2, "complete": true }, "title": "OMP session needs attention", "body": "Studio · bb2222" }
-{ "version": 3, "type": "activity_stop", "instanceId": "aaaa1111bbbb2222", "generation": 3, "seq": { "epoch": 7, "n": 43 }, "badge": { "count": 2, "complete": true }, "title": "OMP session activity stopped" }
 { "version": 3, "type": "clear", "source": "xeffoL_kxqTcht3AiIR0FT", "instanceId": "aaaa1111bbbb2222", "generation": 3, "requestId": "req_0123456789abcdef", "seq": { "epoch": 7, "n": 44 }, "badge": { "count": 1, "complete": true } }
 ```
 
 - `source` is omitted for coordinator-local sessions and otherwise holds the 22-character base64url prefix of the SHA-256 of `"omp-fleet-binding-v1" ‖ 0x00 ‖ sourceId ‖ 0x00 ‖ origin`.
 - `seq.epoch` persists across coordinator restarts (`max(previous + 1, current Unix seconds)`) with one coordinator-wide `seq.n` counter per epoch; `badge.count` (`0`–`8,000`) counts known waiting **Control**-capable requests across selected sources, and `badge.complete` is `false` whenever any selected source is not `"current"`.
 - `body` is omitted at `private`; otherwise remote alerts format `<configured source label> · <last 6 chars of instanceId>` (checked with `parseFleetPushMessage(payload, remoteLabels)` before sending) and local alerts prefix `fleet.label` before local `session` detail.
-- Fleet notification `data` is `{ version: 3, type, source?, instanceId, requestId }` or `{ version: 3, type, source?, instanceId, generation }`, and fallback tap routes append `&source=<binding>` for remote sources; ordering rules are in [Ordering and restart](ATTENTION_SPEC.md#ordering-and-restart).
+- Fleet notification `data` is `{ version: 3, type: "attention", source?, instanceId, requestId }`, and fallback tap routes append `&source=<binding>` for remote sources; ordering rules are in [Ordering and restart](ATTENTION_SPEC.md#ordering-and-restart).
 - Worker `postMessage` support and mode (`apps/web/src/service-worker.ts`): `{ type: "omp-notification-support-request", version: 2 | 3 }` over a `MessageChannel` replies `{ type: "omp-notification-support-response", version, received? }` (`received` on `version: 3`), and `{ type: "omp-notification-mode", version: 3, fleet: boolean }` replies `omp-notification-mode-set` or `omp-notification-mode-failed`.
 - Worker `postMessage` reconcile (`parseFleetReconcileMessage`): `{ type: "omp-notification-reconcile", version: 3, asOf: { received }, fresh, pending, counted, complete }` supplies unique `"local"` or 22-character binding arrays (`fresh` a subset of `counted`), `pending` `{ source?, instanceId, generation, requestId }` entries belonging to `fresh` (`<= 8,000`), and boolean `complete`.
 

@@ -582,20 +582,6 @@ export function parseAttentionPushMessage(value: unknown): AttentionPushMessage 
       ...(body === undefined ? {} : { body }),
     };
   }
-  if (record.type === "activity_stop") {
-    requireExactKeys(record, ["version", "type", "instanceId", "generation", "pendingAskCount", "title"], ["body"]);
-    if (record.title !== "OMP session activity stopped") throw new ProtocolValidationError();
-    const body = optionalLabel(record.body);
-    return {
-      version: PUSH_API_VERSION,
-      type: "activity_stop",
-      instanceId: requireInstanceId(record.instanceId),
-      generation: requireInteger(record.generation, 1),
-      pendingAskCount: requireInteger(record.pendingAskCount, 0, MAX_PUSH_PENDING_COUNT),
-      title: record.title,
-      ...(body === undefined ? {} : { body }),
-    };
-  }
   if (record.type === "clear") {
     requireExactKeys(record, ["version", "type", "instanceId", "requestId", "pendingAskCount"]);
     return {
@@ -618,21 +604,12 @@ export function parseNotificationData(value: unknown): NotificationLaunchIntent 
   try {
     const record = requireRecord(value);
     const fleet = record.version === FLEET_PUSH_VERSION;
-    if (record.version !== PUSH_API_VERSION && !fleet) return undefined;
-    const optional = fleet ? ["source"] : [];
-    const source = fleet && record.source !== undefined ? { source: requireBinding(record.source) } : {};
-    if (record.type === "attention") {
-      requireExactKeys(record, ["version", "type", "instanceId", "requestId"], optional);
-      return { kind: "attention", ...source, instanceId: requireInstanceId(record.instanceId), requestId: requireRequestId(record.requestId) };
-    }
-    if (record.type === "activity_stop") {
-      requireExactKeys(record, ["version", "type", "instanceId", "generation"], optional);
-      return { kind: "activity_stop", ...source, instanceId: requireInstanceId(record.instanceId), generation: requireInteger(record.generation, 1) };
-    }
+    if (record.type !== "attention" || (record.version !== PUSH_API_VERSION && !fleet)) return undefined;
+    requireExactKeys(record, ["version", "type", "instanceId", "requestId"], fleet ? ["source"] : []);
+    return { kind: "attention", ...optionalSource(record), instanceId: requireInstanceId(record.instanceId), requestId: requireRequestId(record.requestId) };
   } catch {
     return undefined;
   }
-  return undefined;
 }
 
 /** Shared by the HTTP shell guard and the browser; query keys are exact and non-repeating. */
@@ -641,29 +618,21 @@ export function parseNotificationRoute(url: URL): NotificationLaunchIntent | und
   if (match?.[1] === undefined || url.hash !== "") return undefined;
   try {
     const instanceId = requireInstanceId(decodeURIComponent(match[1]));
-    const keys = [...url.searchParams.keys()];
-    if (new Set(keys).size !== keys.length) return undefined;
-    const sourceValue = url.searchParams.get("source");
-    const source = sourceValue === null ? {} : { source: requireBinding(sourceValue) };
-    const expected = (names: readonly string[]): boolean =>
-      keys.length === names.length + (sourceValue === null ? 0 : 1) && names.every(name => keys.includes(name));
-    if (expected(["request"])) {
-      return { kind: "attention", ...source, instanceId, requestId: requireRequestId(url.searchParams.get("request")) };
+    let requestId: string | undefined;
+    let source: string | undefined;
+    for (const [key, value] of url.searchParams) {
+      if (key === "request" && requestId === undefined) requestId = requireRequestId(value);
+      else if (key === "source" && source === undefined) source = requireBinding(value);
+      else return undefined;
     }
-    if (!expected(["activity", "generation"])) return undefined;
-    const generation = url.searchParams.get("generation");
-    if (url.searchParams.get("activity") !== "stopped" || generation === null || !/^[1-9][0-9]*$/u.test(generation)) return undefined;
-    return { kind: "activity_stop", ...source, instanceId, generation: requireInteger(Number(generation), 1) };
+    return requestId === undefined ? undefined : { kind: "attention", ...(source === undefined ? {} : { source }), instanceId, requestId };
   } catch {
     return undefined;
   }
 }
 
 export function notificationRoutePath(intent: NotificationLaunchIntent): string {
-  const path = "/collab/" + requireInstanceId(intent.instanceId);
-  const route = intent.kind === "attention"
-    ? path + "?request=" + requireRequestId(intent.requestId)
-    : path + "?activity=stopped&generation=" + requireInteger(intent.generation, 1);
+  const route = "/collab/" + requireInstanceId(intent.instanceId) + "?request=" + requireRequestId(intent.requestId);
   return intent.source === undefined ? route : route + "&source=" + requireBinding(intent.source);
 }
 
@@ -1067,17 +1036,11 @@ export function parseFleetPushMessage(value: unknown, remoteLabels?: ReadonlyMap
     seq: parseFleetSequence(record.seq),
     badge: parseFleetBadge(record.badge),
   } as const;
-  if ((record.type === "attention" || record.type === "activity_stop") &&
-      remoteLabels !== undefined && session.source !== undefined && !remoteLabels.has(session.source)) throw new ProtocolValidationError();
   if (record.type === "attention") {
+    if (remoteLabels !== undefined && session.source !== undefined && !remoteLabels.has(session.source)) throw new ProtocolValidationError();
     requireExactKeys(record, [...common, "requestId", "title"], ["source", "body"]);
     if (record.title !== "OMP session needs attention") throw new ProtocolValidationError();
     return { ...session, type: "attention", requestId: requireRequestId(record.requestId), title: record.title, ...fleetBody(record, instanceId, remoteLabels) };
-  }
-  if (record.type === "activity_stop") {
-    requireExactKeys(record, [...common, "title"], ["source", "body"]);
-    if (record.title !== "OMP session activity stopped") throw new ProtocolValidationError();
-    return { ...session, type: "activity_stop", title: record.title, ...fleetBody(record, instanceId, remoteLabels) };
   }
   if (record.type === "clear") {
     requireExactKeys(record, [...common, "requestId"], ["source"]);

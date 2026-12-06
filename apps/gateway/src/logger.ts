@@ -17,8 +17,8 @@ const QUALIFICATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "omp.entry_unreadable": ["suppressed"], "omp.discovery_unreadable": ["suppressed"], "omp.poll_failed": [],
   "omp.directory_changed": ["inserted", "removed", "hosts"],
   "fleet.state_unavailable": ["healthy"], "fleet.send_failed": ["failed"],
-  "push.queue_accepted": ["sequence", "request_alias", "attention", "clear", "activity_stop", "subscription_replay"],
-  "push.send_started": ["sequence", "request_alias", "attention", "clear", "activity_stop", "subscriptions", "subscription_replay"],
+  "push.queue_accepted": ["sequence", "request_alias", "attention", "clear", "subscription_replay"],
+  "push.send_started": ["sequence", "request_alias", "attention", "clear", "subscriptions", "subscription_replay"],
   "push.send_acknowledged": ["sequence", "request_alias", "elapsed_ms"],
   "push.send_failed": ["sequence", "request_alias", "elapsed_ms", "status"],
   "push.fleet_send_failed": ["status"],
@@ -46,7 +46,7 @@ export function parseQualificationLogEvent(value: unknown): QualificationLogEven
   if (record.event === "push.send_failed" && (record.sequence === undefined || record.request_alias === undefined || record.elapsed_ms === undefined)) throw new Error("incomplete qualification event");
   for (const key of fields) {
     if (record[key] === undefined) continue;
-    const boolean = ["attention", "clear", "activity_stop", "subscription_replay", "identity_untrustworthy", "healthy", "failed"].includes(key);
+    const boolean = ["attention", "clear", "subscription_replay", "identity_untrustworthy", "healthy", "failed"].includes(key);
     if (typeof record[key] !== (boolean ? "boolean" : "number") ||
       !boolean && key !== "elapsed_ms" && !Number.isSafeInteger(record[key])) throw new Error("invalid qualification field type");
   }

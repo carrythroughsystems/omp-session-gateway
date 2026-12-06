@@ -220,13 +220,13 @@ describe("fleet vectors through the actual worker listeners and durable store", 
           await settledPush({
             version: 3, type: message.type, instanceId: message.instanceId, generation: 1,
             ...(source === undefined ? {} : { source }), seq: { epoch, n }, badge: { count, complete },
-            ...(message.type === "clear" ? {} : { title: message.type === "attention" ? "OMP session needs attention" : "OMP session activity stopped" }),
+            ...(message.type === "clear" ? {} : { title: "OMP session needs attention" }),
             ...(message.requestId === undefined ? {} : { requestId: message.requestId }),
           });
         } else if ("legacy" in step) {
           const message = step.legacy as VectorStep;
           await settledPush({ version: 2, ...message, ...(message.type === "clear" ? {} : {
-            generation: 1, title: message.type === "attention" ? "OMP session needs attention" : "OMP session activity stopped",
+            generation: 1, title: "OMP session needs attention",
           }) });
         } else {
           const snapshot = step.reconcile as VectorStep;
@@ -247,7 +247,7 @@ describe("fleet vectors through the actual worker listeners and durable store", 
       }
       const displayed = shownNotifications.filter(notification => !notification.closed).map(notification => {
         const intent = parseNotificationData(notification.data)!;
-        return `${notification.tag}|${intent.kind}|${intent.kind === "attention" ? intent.requestId : intent.generation}`;
+        return `${notification.tag}|${intent.kind}|${intent.requestId}`;
       }).sort();
       expect(displayed).toEqual([...scenario.expect.displayed].sort());
       // A positive platform badge exposes only the count; completeness matters at zero (flag/clear).
@@ -747,7 +747,7 @@ describe("notification service worker", () => {
   };
   const attentionRoute = "/collab/push-instance-000001?request=push-request-identity-0001";
 
-  test("hands exact v3 remote metadata to an open page and keeps the binding in a cold stop route", async () => {
+  test("hands exact v3 remote metadata to an open page and keeps the binding in a cold route", async () => {
     const posted: unknown[] = [];
     const source = vectors.defaults.studio;
     const data = { ...attentionData, version: 3, source };
@@ -764,8 +764,8 @@ describe("notification service worker", () => {
     expect(posted).toEqual([{ type: "omp-notification-route", version: 3, data }]);
     expect(clientState.opened).toEqual([]);
     clientState.windows = [];
-    await tap({ version: 3, type: "activity_stop", source, instanceId: data.instanceId, generation: 3 });
-    expect(clientState.opened).toEqual([`/collab/${data.instanceId}?activity=stopped&generation=3&source=${source}`]);
+    await tap(data);
+    expect(clientState.opened).toEqual([`${attentionRoute}&source=${source}`]);
   });
 
   test("hands a tap to the open page, which Chromium reports by creation URL, and never navigates it", async () => {
@@ -845,97 +845,46 @@ describe("notification service worker", () => {
 
   test("a notification API failure does not block later push delivery", async () => {
     shownNotifications.length = 0;
-    const stop = {
-      version: 2, type: "activity_stop", instanceId: "push-activity-000002",
-      generation: 3, pendingAskCount: 0, title: "OMP session activity stopped",
-    };
+    const message = { ...attention, instanceId: "push-recovery-000002" };
+    const replacement = { ...message, requestId: "push-recovery-request-0002" };
     const showNotification = registration.showNotification;
     registration.showNotification = async () => { throw new Error("Notifications unavailable"); };
     try {
-      await expect(push(stop)).rejects.toThrow();
+      await expect(push(message)).rejects.toThrow();
     } finally {
       registration.showNotification = showNotification;
     }
-    await push({ ...stop, generation: 4 });
+    await push(replacement);
     expect(shownNotifications.filter(notification => !notification.closed).map(notification => notification.data))
-      .toEqual([{ version: 2, type: "activity_stop", instanceId: stop.instanceId, generation: 4 }]);
+      .toEqual([{ version: 2, type: "attention", instanceId: replacement.instanceId, requestId: replacement.requestId }]);
   });
 
-  test("activity stops preserve displayed attention and exact-request clears cannot close a stop", async () => {
-    shownNotifications.length = 0;
-    badgeState.set.length = 0;
-    badgeState.clears = 0;
-    const stop = {
-      version: 2,
-      type: "activity_stop",
-      instanceId: "push-activity-000001",
-      generation: 3,
-      pendingAskCount: 0,
-      title: "OMP session activity stopped",
-      body: "Session name · project",
-    };
-    await push(stop);
-    expect(shownNotifications.filter(notification => !notification.closed)).toHaveLength(1);
-    const displayedStop = shownNotifications[0]!;
-    expect(displayedStop.options.data).toEqual({
-      version: 2, type: "activity_stop", instanceId: stop.instanceId, generation: 3,
-    });
-    expect(badgeState.clears).toBe(1);
-    const clear = {
-      version: 2, type: "clear", instanceId: stop.instanceId,
-      requestId: "push-request-activity-0001", pendingAskCount: 0,
-    };
-    await push(clear);
-    expect(displayedStop.closed).toBeFalse();
-    await push({ ...stop, requestId: clear.requestId });
-    expect(shownNotifications).toHaveLength(1);
-    const { type: _type, ...attentionFields } = stop;
-    const attention = {
-      ...attentionFields, type: "attention", title: "OMP session needs attention",
-      requestId: "push-request-activity-0002", pendingAskCount: 1,
-    };
-    await push(attention);
-    expect(displayedStop.closed).toBeTrue();
-    expect(shownNotifications.at(-1)!.options).toMatchObject({ renotify: true });
-    const displayedAttention = shownNotifications.at(-1)!;
-    await push({ ...stop, pendingAskCount: 1 });
-    expect(shownNotifications.filter(notification => !notification.closed)).toEqual([displayedAttention]);
-    expect(badgeState.set.at(-1)).toBe(1);
-    jest.advanceTimersByTime(2_000);
-    await push({ ...clear, requestId: attention.requestId });
-    expect(displayedAttention.closed).toBeTrue();
-    await push(stop);
-    expect(shownNotifications.filter(notification => !notification.closed).map(notification => notification.data))
-      .toEqual([{ version: 2, type: "activity_stop", instanceId: stop.instanceId, generation: 3 }]);
-    await registration.showNotification("Outdated attention", {
-      tag: "omp-attention-push-activity-000001",
-      data: { version: 1, type: "attention", instanceId: stop.instanceId, requestId: clear.requestId },
-    });
-    await push(stop);
-    expect(shownNotifications.filter(notification => !notification.closed).map(notification => notification.data))
-      .toEqual([{ version: 2, type: "activity_stop", instanceId: stop.instanceId, generation: 3 }]);
-    // Push handlers overlap while getNotifications is pending. The later ask must win.
-    shownNotifications.length = 0;
-    await Promise.all([
-      push(stop),
-      push({ ...attentionFields, type: "attention", title: "OMP session needs attention", requestId: "push-request-overlap-0003", pendingAskCount: 1 }),
-    ]);
-    expect(shownNotifications.filter(notification => !notification.closed).map(notification => notification.data))
-      .toEqual([{ version: 2, type: "attention", instanceId: stop.instanceId, requestId: "push-request-overlap-0003" }]);
-    expect(fetched).toEqual([]);
-    expect(cachePuts).toEqual([]);
-  });
-
-  test("stop taps open only an exact generation-bound route, and malformed data opens the directory", async () => {
-    clientState.windows = [];
-    clientState.opened.length = 0;
-    const valid = { version: 2, type: "activity_stop", instanceId: "push-activity-000001", generation: 3 };
-    for (const data of [valid, { ...valid, requestId: "extra-request-00001" }, { ...valid, generation: 0 }]) {
+  test("tapping a pre-upgrade stop notice only focuses or opens the app", async () => {
+    // Notification metadata left by the v0.13.0 worker.
+    const legacy = { version: 2, type: "activity_stop", instanceId: attentionData.instanceId, generation: 3 };
+    for (const data of [legacy, { ...legacy, version: 3, source: vectors.defaults.studio }]) {
+      let focuses = 0;
+      const posted: unknown[] = [];
+      clientState.opened.length = 0;
+      clientState.navigated.length = 0;
+      clientState.windows = [{
+        url: "https://sessions.example/",
+        async focus(): Promise<unknown> { focuses++; return this; },
+        async navigate(path: string): Promise<FakeWindowClient> { clientState.navigated.push(path); return this; },
+        postMessage(message: unknown, transfer: readonly MessagePort[]): void {
+          posted.push(message);
+          transfer[0]?.postMessage({ type: "omp-notification-route-accepted", version: data.version });
+        },
+      }];
       await tap(data);
+      expect(focuses).toBe(1);
+      expect(posted).toEqual([]);
+      expect(clientState.navigated).toEqual([]);
+      expect(clientState.opened).toEqual([]);
+      clientState.windows = [];
+      await tap(data);
+      expect(clientState.opened).toEqual(["/"]);
     }
-    expect(clientState.opened).toEqual([
-      "/collab/push-activity-000001?activity=stopped&generation=3", "/", "/",
-    ]);
     expect(fetched).toEqual([]);
   });
 

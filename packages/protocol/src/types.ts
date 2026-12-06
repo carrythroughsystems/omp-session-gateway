@@ -262,15 +262,6 @@ export type AttentionPushMessage =
     }
   | {
       readonly version: typeof PUSH_API_VERSION;
-      readonly type: "activity_stop";
-      readonly instanceId: string;
-      readonly generation: number;
-      readonly pendingAskCount: number;
-      readonly title: "OMP session activity stopped";
-      readonly body?: string;
-    }
-  | {
-      readonly version: typeof PUSH_API_VERSION;
       readonly type: "clear";
       readonly instanceId: string;
       readonly requestId: string;
@@ -282,9 +273,12 @@ export type AttentionPushMessage =
  * Capability-free launch intent, revalidated against the current directory before launch. `source`
  * is the fleet binding of a remote source (ADR-048); absent means the gateway serving the page.
  */
-export type NotificationLaunchIntent =
-  | { readonly kind: "attention"; readonly source?: string; readonly instanceId: string; readonly requestId: string }
-  | { readonly kind: "activity_stop"; readonly source?: string; readonly instanceId: string; readonly generation: number };
+export interface NotificationLaunchIntent {
+  readonly kind: "attention";
+  readonly source?: string;
+  readonly instanceId: string;
+  readonly requestId: string;
+}
 
 export interface LaunchRequest {
   readonly mode: LaunchMode;
@@ -356,8 +350,6 @@ export const FLEET_BINDING_PATTERN = /^[A-Za-z0-9_-]{22}$/u;
 export const FLEET_DIGEST_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 export const FLEET_SESSION_SUFFIX_LENGTH = 6;
 
-export type FleetPushTitle = "OMP session needs attention" | "OMP session activity stopped";
-
 /** Coordinator receipt order: a persisted start counter and one message counter across recipients. */
 export interface FleetSequence {
   readonly epoch: number;
@@ -394,11 +386,6 @@ export type FleetPushMessage =
       readonly type: "attention";
       readonly requestId: string;
       readonly title: "OMP session needs attention";
-      readonly body?: string;
-    })
-  | (FleetSessionPush & {
-      readonly type: "activity_stop";
-      readonly title: "OMP session activity stopped";
       readonly body?: string;
     })
   | (FleetSessionPush & { readonly type: "clear"; readonly requestId: string });
@@ -516,6 +503,7 @@ export type FleetFeedEvent =
   | { readonly version: typeof FLEET_NOTIFICATIONS_VERSION; readonly type: "upsert"; readonly session: FleetFeedSession }
   | {
       readonly version: typeof FLEET_NOTIFICATIONS_VERSION;
+      /** Older sources can still send `stop`; coordinators ignore it. */
       readonly type: "remove" | "stop";
       readonly instanceId: string;
       readonly generation: number;
