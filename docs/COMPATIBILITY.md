@@ -54,7 +54,7 @@ Upstream reviews across OMP releases through `v19.4.6` verified that registry v1
 
 The canary's rewind matcher accepts upstream's positive `Rewound N turns` status as well as the old text. The daily canary, which installs npm `latest`, passed every Linux stage and every supported Windows stage on 19.0.0, 19.0.1 and 19.1.0, and the pull-request canary passed the same stages on 19.1.1, with `new-generation`, `fork` and `branch-rewind` the stages Windows skips by design; a release request still runs the canary pinned to its exact version. Neither the matcher change nor those runs qualify a release.
 
-Starting with OMP `v19.2.0`, a successful rewind creates a new session and rotates the collaboration generation instead of keeping the room open. Windows canary publication timeouts observed since `v19.4.2` remain under diagnosis; this source refresh does not qualify the new baseline on any platform.
+Starting with OMP `v19.2.0`, a successful rewind creates a new session and rotates the collaboration generation instead of keeping the room open. The canary's Linux `branch-rewind` failures since `v19.2.1` and Windows `publish` timeouts since `v19.4.2` were harness artifacts fixed in #703; the pull-request canary at `108371f8` (run 47678502596) installed 19.4.6 and passed all eleven Linux stages and every supported Windows stage, with `new-generation`, `fork` and `branch-rewind` the stages Windows skips by design. This source refresh does not qualify the new baseline on any platform.
 
 <!-- release-generate:qualification:start -->
 | Surface | Current contract | Qualification |

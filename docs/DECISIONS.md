@@ -958,8 +958,10 @@ generation from v19.2.0 onward, using the existing revocation contract.
 Keep the `18.1.20` minimum, the older-host renderers, and the client boundaries
 for redacted capability errors, bounded relay recovery, and first-party assets.
 Record exact official native tarball and binary digests under the new pin; the
-Windows x64 addon now omits `-baseline`. The Windows canary's publication timeout
-is under diagnosis. This is an engineering pin, not a release qualification.
+Windows x64 addon now omits `-baseline`. The canary's Linux rewind and Windows
+publication failures were harness artifacts fixed in #703; the pull-request
+canary at `108371f8` (run 47678502596) passed every Linux and supported Windows
+stage on 19.4.6. This is an engineering pin, not a release qualification.
 
 ---
 

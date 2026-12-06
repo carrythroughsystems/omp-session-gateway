@@ -6,8 +6,10 @@ The host baseline and embedded browser client advance to stock OMP v19.4.6
 (`e8c09171198f8efaff4aefd54c8ce892a529b742`, tree
 `e9f2acde2288796675e4d878fdb9d7f2d7542563`). The registry and relay contracts
 and the v18.1.20 minimum host are unchanged. From v19.2.0 on, rewind revokes the
-old collaboration room and publishes a new generation. Windows canary
-publication timeouts observed since v19.4.2 remain under diagnosis.
+old collaboration room and publishes a new generation. The canary's Linux rewind
+and Windows publication failures since v19.2.1 and v19.4.2 were harness
+artifacts fixed in #703; the pull-request canary at `108371f8` (run 47678502596)
+installed 19.4.6 and passed every Linux stage and every supported Windows stage.
 
 A release request still runs the canary pinned to its exact version. This
 update records no candidate, qualification, signed publication, or
