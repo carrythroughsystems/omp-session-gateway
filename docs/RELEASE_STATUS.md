@@ -16,10 +16,13 @@ update records no candidate, qualification, signed publication, or
 installed-byte smoke. Published v0.13.0 and its evidence below are unchanged.
 
 <!-- release-generate:current:start -->
-## Mainline v0.14.0 — qualified; stable publication pending
+## Mainline v0.14.0 — published stable
 
 <!-- release-generate:publication:start -->
-**Updated:** 2026-12-06. v0.14.0 is qualified for stable promotion; publication is pending. Published v0.13.0 remains GitHub Latest.
+**Updated:** 2026-12-06. [v0.14.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.14.0) was published at **2026-12-06T21:33:15Z** and is GitHub Latest. [Signed release workflow](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/47704175587).
+
+**Stable source:** `ef6a1c8ddddff09416231e2d8aa943b3895bba3c`.<br>
+**Stable archive SHA-256:** `08d4f3fa11bcbe55d8219d106a2ed4f8a9c161e14336243c72f4570406c3c8b6`.
 <!-- release-generate:publication:end -->
 
 **Candidate:** [v0.14.0-prealpha.1](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.14.0-prealpha.1).<br>
@@ -882,7 +885,45 @@ Schema 3 campaign 2026-12-06T19:40:35.254Z–2026-12-06T20:40:27.392Z; orchestra
 **Runtime equivalence gate:** the approval driver must compare a clean stable-channel build with the qualified candidate before merging. The receipt does not prove that later build comparison. Only release-info.json, SBOM.spdx.json, STABLE_RELEASE.lock.json and schemas/stable-release.schema.json may differ.
 
 <!-- release-generate:smoke:start -->
-Published-byte smoke is pending stable publication.
+### Published-byte Studio/Pixel verification
+
+Recorded 2026-12-06. Published-byte smoke passed against the stable source and digest above. Stock OMP 19.4.6, binary SHA-256 `96ea7b93bd572f4513363e8ef6f60e115cb448f95bc6da17626648c1b7a712e0`; app asset `/assets/app.be1881d93530.js`.
+
+```json
+{
+  "gateway": {
+    "installed": true,
+    "configPreserved": true,
+    "doctorChecks": 18
+  },
+  "tailscaleServe": {
+    "changed": false,
+    "unrelatedMappingsPreserved": true
+  },
+  "android": {
+    "viewReadOnly": true,
+    "controlWritable": true,
+    "capabilitySinksClean": true,
+    "samePageRecovery": true,
+    "installedWebApk": true
+  },
+  "leaveInstalled": {
+    "gateway": true,
+    "mainlineOmp": true,
+    "webApk": true
+  },
+  "status": {
+    "installed": true,
+    "active": true,
+    "ready": true,
+    "diverged": false,
+    "activeVersion": "0.14.0-78c2789f733f",
+    "serviceVersion": "0.14.0-78c2789f733f"
+  }
+}
+```
+
+This smoke does not expand the candidate matrix or qualify bare-metal Mac, Windows, cloud browsers or background Push beyond their candidate lanes.
 <!-- release-generate:smoke:end -->
 <!-- release-generate:current:end -->
 

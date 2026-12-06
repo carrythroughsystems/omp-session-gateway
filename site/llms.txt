@@ -1,7 +1,7 @@
 <!-- release-generate:summary:start -->
 # OMP Session Gateway
 
-> Native integration with stock Oh My Pi (OMP) >= 18.1.20. No OMP fork, custom build, gateway-specific OMP plugin or publisher credential. v0.14.0 is qualified for stable promotion; publication is pending. The separate gateway discovers collaboration-enabled sessions and opens OMP's encrypted View/Control client. Setup requires collab.autoStart, Bun 1.4.5, gateway installation and TUN-mode Tailscale Serve with Funnel disabled. Community project; not affiliated with or endorsed by the Oh My Pi maintainers.
+> Native integration with stock Oh My Pi (OMP) >= 18.1.20. No OMP fork, custom build, gateway-specific OMP plugin or publisher credential. Stable v0.14.0 is published as immutable GitHub Latest. The separate gateway discovers collaboration-enabled sessions and opens OMP's encrypted View/Control client. Setup requires collab.autoStart, Bun 1.4.5, gateway installation and TUN-mode Tailscale Serve with Funnel disabled. Community project; not affiliated with or endorsed by the Oh My Pi maintainers.
 <!-- release-generate:summary:end -->
 
 ## Supported platforms
@@ -11,7 +11,7 @@
 ## Current qualification boundary
 
 <!-- release-generate:boundary:start -->
-v0.14.0 is qualified for stable promotion; publication is pending. [Release v0.14.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.14.0). Signed candidate v0.14.0-prealpha.1; source 79476f85a3b953a5e3bf94196898688fa1823dbf; archive SHA-256 3ea8bf678de024d0c624fd615d9326076b7bc2a3890d8e08d4b129904d65a5e6. Published v0.13.0 remains the predecessor. Stock OMP v19.4.6 (e8c09171198f8efaff4aefd54c8ce892a529b742), Bun 1.4.5. All thirteen lanes passed; attempt counts and measured evidence are in the [release ledger](https://github.com/carrythroughsystems/omp-session-gateway/blob/main/docs/RELEASE_STATUS.md). Stable publication and published-byte smoke are pending.
+Stable v0.14.0 is published as immutable GitHub Latest. [Release v0.14.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.14.0). Signed candidate v0.14.0-prealpha.1; source 79476f85a3b953a5e3bf94196898688fa1823dbf; archive SHA-256 3ea8bf678de024d0c624fd615d9326076b7bc2a3890d8e08d4b129904d65a5e6. Published v0.13.0 remains the predecessor. Stock OMP v19.4.6 (e8c09171198f8efaff4aefd54c8ce892a529b742), Bun 1.4.5. All thirteen lanes passed; attempt counts and measured evidence are in the [release ledger](https://github.com/carrythroughsystems/omp-session-gateway/blob/main/docs/RELEASE_STATUS.md). The separate published-byte smoke passed; it does not expand the candidate matrix.
 
 - artifacts (1 attempt): Signed tag, checksums, GitHub attestations 3/3 and Sigstore bundles 3/3; v0.13.0 verified the same way.
 - debian (1 attempt): Run 47693236976 succeeded (https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/47693236976); OS/kernel versions and migration counts are not exported.
