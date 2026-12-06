@@ -47,6 +47,8 @@ export interface PullRequest {
   /** GitHub's conflict calculation; null means it has not settled yet. */
   mergeable?: boolean | null;
   checksPassed: boolean;
+  /** Required contexts whose newest runs all completed without success: they wait for a rerun, never for time. */
+  failedChecks: string[];
   files: { filename: string; previous_filename?: string; status?: string }[];
   url: string;
 }
@@ -277,7 +279,9 @@ export function applyDecisionPatch(state: DriverState, step: Pick<Decision, "pat
   for (const key of step.clear ?? []) delete next[key];
   return next;
 }
-export interface Idle { operation: "idle"; detail: string; holdReason?: RoutineHoldReason }
+/** The exact PR head and contexts a failed-check notice names; its marker posts it once per head and set. */
+export interface FailedChecks { pr: number; head: string; checks: string[]; url: string }
+export interface Idle { operation: "idle"; detail: string; holdReason?: RoutineHoldReason; failedChecks?: FailedChecks }
 export function compareVersions(a: string, b: string): number {
   const parse = (value: string) => {
     if (!/^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/u.test(value)) throw new Error("expected exact stock/stable version");
@@ -308,6 +312,13 @@ export function outsideOrderScope(pr: PullRequest): string[] {
   return [...new Set(pr.files.flatMap(file => [file.filename, ...(file.previous_filename === undefined ? [] : [file.previous_filename])]))].filter(path => !ORDER_SCOPE.some(allowed => allowed === path));
 }
 function idle(detail: string): Idle { return { operation: "idle", detail }; }
+/** Waiting on checks: a failed required check never clears on its own, so it is named instead of awaited. */
+function checksIdle(pr: PullRequest, waiting: string, holdReason?: RoutineHoldReason): Idle {
+  const held = holdReason === undefined ? {} : { holdReason };
+  if (pr.merged || pr.failedChecks.length === 0) return { operation: "idle", detail: waiting, ...held };
+  return { operation: "idle", detail: `required check failed on #${pr.number}: ${pr.failedChecks.join(", ")}; rerun its failed jobs`, ...held,
+    failedChecks: { pr: pr.number, head: pr.head, checks: [...pr.failedChecks], url: pr.url } };
+}
 function decision(operation: Operation, phase: Phase, detail: string, extra: Partial<Decision> = {}): Decision {
   return { operation, phase, detail, ...extra };
 }
@@ -401,7 +412,7 @@ export function nextStep(state: DriverState | undefined, repo: RepositorySnapsho
       // A held order is never auto-landed later, even if somebody edits it into scope.
       if (state.phase === "held") return idle("held order requires a new request; never auto-land it");
       if (!pr.draft && state.orderPr !== pr.number) return idle("waiting for an order first observed as a draft");
-      if (!pr.checksPassed) return idle(`waiting for all required checks on order #${pr.number} head ${pr.head}`);
+      if (!pr.checksPassed) return checksIdle(pr, `waiting for all required checks on order #${pr.number} head ${pr.head}`);
       if (pr.behind) return state.updatedHead === pr.head ? idle("waiting for order update-branch") : decision("update-order", "order-updated", `updating order #${pr.number} from main`, { pr, patch: { updatedHead: pr.head } });
       if (pr.draft) return decision("ready-order", "order-ready", `marking order #${pr.number} ready`, { pr, patch: { orderPr: pr.number } });
       return decision("merge-order", "order-landed", `squash-merging order #${pr.number} with pinned head`, { pr });
@@ -418,7 +429,7 @@ export function nextStep(state: DriverState | undefined, repo: RepositorySnapsho
       if (pr!.behind || pr!.mergeable === false) return decision("update-release-pr", state.phase, "regenerate record PR on current main", { pr: pr! });
     }
     if (!pr!.merged && pr!.behind && pr!.checksPassed && state.updatedHead !== pr!.head) return decision("update-release-pr", state.phase, "update release PR before strict checked merge", { pr: pr!, patch: { updatedHead: pr!.head } });
-    if (!pr!.merged && (pr!.behind || !pr!.checksPassed)) return idle("waiting for strict required PR checks against current main");
+    if (!pr!.merged && (pr!.behind || !pr!.checksPassed)) return checksIdle(pr!, "waiting for strict required PR checks against current main");
     return decision(prepare ? "merge-prepare" : "merge-record", prepare ? "prepared" : "recorded", `merge ${prepare ? "prepare" : "record"} PR with pinned head`, { pr: pr! });
   }
   if (state.phase === "prepared") return decision("tag-candidate", "candidate-tagged", `sign and push ${state.candidate}`);
@@ -496,7 +507,7 @@ export function nextStep(state: DriverState | undefined, repo: RepositorySnapsho
   }
   if (state.phase === "approval-required" || state.phase === "approved") {
     const reason = promotionHold(state, repo, config, state.phase === "approved");
-    if (reason === "required-checks-missing") return { operation: "idle", detail: "held: required-checks-missing; waiting for exact-head strict checks", holdReason: reason };
+    if (reason === "required-checks-missing") return checksIdle(repo.approve!, "held: required-checks-missing; waiting for exact-head strict checks", reason);
     if (reason !== undefined) return routineHold(reason, repo.authority?.unreviewedCommit);
     const pr = repo.approve!;
     if (state.phase === "approved") return decision("tag-stable", "stable-tagged", "sign and push the exact routine-authorized stable merge");
@@ -525,7 +536,7 @@ export interface DriverPort {
 /** A saved intent's pinned input moved before release advancement. Retry-only cleanup may have
  *  settled durably. Immutable job binding mismatches stop diagnostically; other moved inputs re-plan. */
 export class StaleIntentError extends Error {}
-/** At most one state transition. The caller holds the tick mutex; plan never calls save/perform. */
+/** At most one state transition. The caller holds the tick mutex; plan never calls save/perform or comments. */
 export async function tick(port: DriverPort, config: DriverConfig, plan = false): Promise<Decision | Idle> {
   let state = await port.load();
   if (state?.announcement !== undefined) {
@@ -536,7 +547,16 @@ export async function tick(port: DriverPort, config: DriverConfig, plan = false)
     return idle(`reconciled ${state.phase} progress comment`);
   }
   let step = nextStep(state, await port.snapshot(state), config);
-  if (plan || step.operation === "idle") return step;
+  if (plan) return step;
+  if (step.operation === "idle") {
+    // No transition to outbox: the marker binds the exact head and contexts, so repeated idle ticks post once.
+    if (step.failedChecks !== undefined && state !== undefined) {
+      const { pr, head, checks, url } = step.failedChecks;
+      const marker = `<!-- release-driver:${createHash("sha256").update(`${state.issue.number}:${state.issue.request}:${state.candidate}:checks:${pr}:${head}:${checks.join(",")}`).digest("hex")} -->`;
+      await port.announce(state.issue.number, [`release-driver: ${state.phase} — ${step.detail}`, url, marker].join("\n"), marker);
+    }
+    return step;
+  }
   if (state === undefined || step.operation === "select") state = { ...step.patch, phase: "selected" } as DriverState;
   state.intent = step;
   await port.save(state);
