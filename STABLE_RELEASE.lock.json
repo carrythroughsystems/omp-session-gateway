@@ -1,13 +1,13 @@
 {
   "$schema": "./schemas/stable-release.schema.json",
   "schemaVersion": 1,
-  "version": "0.13.0",
-  "releaseTag": "v0.13.0",
-  "previousTag": "v0.12.0",
+  "version": "0.14.0",
+  "releaseTag": "v0.14.0",
+  "previousTag": "v0.13.0",
   "status": "qualified",
-  "candidateTag": "v0.13.0-prealpha.3",
-  "candidateSourceCommit": "faadcbd8bd7f26287259b6960c8a5ca10545fc66",
-  "candidateArchiveSha256": "66e313e55831a703064186c361e1f794cb7790c90054f33aa5e4d2cc96f3c5ea",
+  "candidateTag": "v0.14.0-prealpha.1",
+  "candidateSourceCommit": "79476f85a3b953a5e3bf94196898688fa1823dbf",
+  "candidateArchiveSha256": "3ea8bf678de024d0c624fd615d9326076b7bc2a3890d8e08d4b129904d65a5e6",
   "runtimeByteComparison": "passed",
   "evidence": {
     "debian": "passed",
@@ -20,5 +20,5 @@
     "provenance": "passed",
     "secretSinks": "passed"
   },
-  "approvedAt": "2026-11-25T20:09:29.297Z"
+  "approvedAt": "2026-12-06T20:40:27.392Z"
 }
