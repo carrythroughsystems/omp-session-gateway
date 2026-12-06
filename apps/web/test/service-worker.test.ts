@@ -431,6 +431,13 @@ function listener(type: string): (event: unknown) => void {
   return registered[0]!;
 }
 
+async function activateWorker(): Promise<void> {
+  let completion: Promise<void> | undefined;
+  listener("activate")({ waitUntil(promise: Promise<void>): void { completion = promise; } });
+  if (completion === undefined) throw new Error("activation did not extend its lifetime");
+  await completion;
+}
+
 let pendingPush: Promise<unknown> = Promise.resolve();
 function push(message: unknown): Promise<unknown> {
   let completion: Promise<unknown> | undefined;
@@ -746,6 +753,9 @@ describe("notification service worker", () => {
     requestId: "push-request-identity-0001",
   };
   const attentionRoute = "/collab/push-instance-000001?request=push-request-identity-0001";
+  // Notification metadata left by the v0.13.0 worker.
+  const legacyStopData = { version: 2, type: "activity_stop", instanceId: attentionData.instanceId, generation: 3 };
+  const legacyFleetStopData = { ...legacyStopData, version: 3, source: vectors.defaults.studio };
 
   test("hands exact v3 remote metadata to an open page and keeps the binding in a cold route", async () => {
     const posted: unknown[] = [];
@@ -860,9 +870,7 @@ describe("notification service worker", () => {
   });
 
   test("tapping a pre-upgrade stop notice only focuses or opens the app", async () => {
-    // Notification metadata left by the v0.13.0 worker.
-    const legacy = { version: 2, type: "activity_stop", instanceId: attentionData.instanceId, generation: 3 };
-    for (const data of [legacy, { ...legacy, version: 3, source: vectors.defaults.studio }]) {
+    for (const data of [legacyStopData, legacyFleetStopData]) {
       let focuses = 0;
       const posted: unknown[] = [];
       clientState.opened.length = 0;
@@ -886,6 +894,29 @@ describe("notification service worker", () => {
       expect(clientState.opened).toEqual(["/"]);
     }
     expect(fetched).toEqual([]);
+  });
+
+  test("activation closes only legacy stop notices, including fleet notices", async () => {
+    shownNotifications.length = 0;
+    const keep = [
+      attentionData, { ...attentionData, version: 3, source: vectors.defaults.studio },
+      { ...legacyStopData, version: 1 }, null, legacyStopData.type,
+    ];
+    for (const [index, data] of [legacyStopData, legacyFleetStopData, ...keep].entries()) {
+      await registration.showNotification("Previously displayed notice", { tag: `previous-${index}`, data });
+    }
+    await activateWorker();
+    expect((await registration.getNotifications()).map(notification => notification.data)).toEqual(keep);
+  });
+
+  test("the first attention after activation does not silently replace a legacy notice", async () => {
+    shownNotifications.length = 0;
+    const tag = `omp-attention-${attentionData.instanceId}`;
+    await registration.showNotification("Previously displayed notice", { tag, data: legacyStopData });
+    await activateWorker();
+    expect(await registration.getNotifications({ tag })).toEqual([]);
+    await push({ ...attentionData, generation: legacyStopData.generation, pendingAskCount: 1, title: "OMP session needs attention" });
+    expect((await registration.getNotifications({ tag })).map(notification => notification.data)).toEqual([attentionData]);
   });
 
   test("a tap without valid data only brings the open page forward, or opens the directory", async () => {
@@ -924,6 +955,7 @@ describe("notification service worker", () => {
     clientState.navigated.length = 0;
     clientState.claims = 0;
     clientState.matchOptions.length = 0;
+    cacheDeletes.length = 0;
 
     let installCompletion: Promise<void> | undefined;
     listener("install")({ waitUntil(promise: Promise<void>): void { installCompletion = promise; } });
@@ -931,9 +963,7 @@ describe("notification service worker", () => {
     expect(cacheAdds).toEqual([["/assets/app.0123456789ab.js"]]);
     expect(clientState.matchOptions).toContain("skipWaiting");
 
-    let activateCompletion: Promise<unknown> | undefined;
-    listener("activate")({ waitUntil(promise: Promise<unknown>): void { activateCompletion = promise; } });
-    await activateCompletion;
+    await activateWorker();
     expect(cacheDeletes).toEqual(["omp-sessions-shell-old"]);
     expect(clientState.claims).toBe(1);
     expect(clientState.navigated).toEqual([]);

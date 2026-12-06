@@ -287,6 +287,12 @@ worker.addEventListener("activate", event => {
           .filter(name => name.startsWith(SHELL_CACHE_PREFIX) && name !== __CACHE_NAME__)
           .map(name => caches.delete(name)),
       );
+      // Clear notices from the previous worker before an input request can silently replace one.
+      for (const notification of await worker.registration.getNotifications()) {
+        const data: unknown = notification.data;
+        if (data !== null && typeof data === "object" && "type" in data && data.type === "activity_stop" &&
+            "version" in data && (data.version === 2 || data.version === 3)) notification.close();
+      }
       // Never navigate clients here. Chromium reports a window client's creation URL, not the route a
       // page later reaches through the history API, so a live `/client/` collaboration or a pending
       // launch looks exactly like an idle `/` directory. Each page observes the controller change and
