@@ -86,7 +86,7 @@ How does tapping a notification open **Control** without exposing a capability? 
 - Fallback shell route: when no same-origin window is open or accepts within 3 seconds, `clients.openWindow()` opens `/collab/{instanceId}?request={requestId}`. The route rejects duplicate, extra, fragment-bearing, or malformed parameters, and `app.ts` synchronously scrubs the URL to `/` before networking.
 - Attention tap (**Control**): loads fresh authenticated metadata and calls `POST /api/v1/sessions/:instanceId/launch` (`mode: "control"`) only when the same `instanceId` has the exact `requestId`, `inputRequired: true`, and `canControl: true`; otherwise keeps the directory with `That notification changed or expired. Choose a current session.` (or keeps an open session and shows `That alert changed or expired.` in its triage bar when that bar is hidden).
 - A tap with unrecognized metadata, including an older notification left over from before the update, only focuses the open app or opens the directory; it does not hand off a route.
-- On activation, the updated worker closes pre-upgrade stop notices so the next input request alerts normally.
+- The updated worker closes pre-upgrade stop notices on the next push for that session and whenever the open app reconciles notifications.
 - If the previous worker opens a retired stop route during the upgrade, the gateway serves the directory with the expired notice and never launches a session.
 
 ## Fleet notifications

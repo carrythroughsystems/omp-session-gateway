@@ -70,8 +70,8 @@ worker.addEventListener("message", event => {
   try {
     const snapshot = parseFleetReconcileMessage(message);
     event.waitUntil(serialize(async () => {
-      const displayed = await worker.registration.getNotifications();
-      const reduction = reduceFleetReconcile(await store.read(), snapshot, describeNotifications(displayed), Date.now());
+      const displayed = pruneAndDescribeNotifications(await worker.registration.getNotifications());
+      const reduction = reduceFleetReconcile(await store.read(), snapshot, displayed, Date.now());
       await store.write(reduction.state);
       await executeEffects(reduction.effects);
     }));
@@ -105,11 +105,20 @@ function matchesRequest(notification: Notification, requestId: string): boolean 
   return parseNotificationData(notification.data)?.requestId === requestId;
 }
 
-function describeNotifications(notifications: readonly Notification[]): FleetDisplayedNotification[] {
-  return notifications.flatMap(notification => {
-    const intent = parseNotificationData(notification.data);
-    return intent === undefined ? [] : [{ tag: notification.tag, intent }];
-  });
+function pruneAndDescribeNotifications(notifications: readonly Notification[]): FleetDisplayedNotification[] {
+  const displayed: FleetDisplayedNotification[] = [];
+  for (const notification of notifications) {
+    const data: unknown = notification.data;
+    // Close a pre-upgrade notice before a new request can silently replace it on the same tag.
+    if (data !== null && typeof data === "object" && "type" in data && data.type === "activity_stop" &&
+        "version" in data && (data.version === 2 || data.version === 3)) {
+      notification.close();
+      continue;
+    }
+    const intent = parseNotificationData(data);
+    if (intent !== undefined) displayed.push({ tag: notification.tag, intent });
+  }
+  return displayed;
 }
 
 async function executeEffects(effects: readonly FleetEffect[], message?: AttentionPushMessage | FleetPushMessage): Promise<void> {
@@ -172,7 +181,7 @@ worker.addEventListener("push", event => {
   } catch { return; }
   event.waitUntil(serialize(async () => {
     const tag = fleetNotificationTag(message.version === FLEET_PUSH_VERSION ? message.source : undefined, message.instanceId);
-    const displayed = describeNotifications(await worker.registration.getNotifications({ tag }));
+    const displayed = pruneAndDescribeNotifications(await worker.registration.getNotifications({ tag }));
     const state = await store.read();
     const reduction = message.version === FLEET_PUSH_VERSION
       ? reduceFleetPush(state, message, displayed, Date.now())
@@ -287,12 +296,6 @@ worker.addEventListener("activate", event => {
           .filter(name => name.startsWith(SHELL_CACHE_PREFIX) && name !== __CACHE_NAME__)
           .map(name => caches.delete(name)),
       );
-      // Clear notices from the previous worker before an input request can silently replace one.
-      for (const notification of await worker.registration.getNotifications()) {
-        const data: unknown = notification.data;
-        if (data !== null && typeof data === "object" && "type" in data && data.type === "activity_stop" &&
-            "version" in data && (data.version === 2 || data.version === 3)) notification.close();
-      }
       // Never navigate clients here. Chromium reports a window client's creation URL, not the route a
       // page later reaches through the history API, so a live `/client/` collaboration or a pending
       // launch looks exactly like an idle `/` directory. Each page observes the controller change and
