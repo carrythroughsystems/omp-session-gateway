@@ -339,6 +339,17 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
     return host;
   }
 
+  function ownsPublication(host: CanaryHost, candidate: OmpDiscoveryEntry): boolean {
+    const launcherPid = host.pid;
+    if (candidate.pid === launcherPid) return true;
+    if (!windows || launcherPid === undefined) return false;
+    // OMP 19.4.2+ can publish from a direct child; the launcher still owns teardown.
+    const parentPid = command(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
+      `(Get-CimInstance Win32_Process -Filter 'ProcessId=${candidate.pid}' -Property ParentProcessId -ErrorAction Stop).ParentProcessId`],
+    "host parent query failed", true, { env: process.env });
+    return parentPid === String(launcherPid);
+  }
+
   function keys(host: CanaryHost, ...values: string[]): void {
     if (interrupted) throw new CanaryFailure("interrupted");
     if (host.session === undefined || hostExited(host)) throw new CanaryFailure("terminal host unavailable");
@@ -398,7 +409,7 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
     let host = await launchHost(binary, fixtureArgs, false);
     let entry: OmpDiscoveryEntry | undefined;
     await waitFor(async () => {
-      entry = (await reader!.listEntries()).find(candidate => candidate.pid === host.pid);
+      entry = (await reader!.listEntries()).find(candidate => ownsPublication(host, candidate));
       return entry !== undefined;
     }, 90_000, "publication timed out");
     if (entry === undefined) throw new CanaryFailure("publication timed out");
@@ -546,7 +557,8 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
       || !(await reader!.listEntries()).some(candidate => candidate.instanceId === previousEntry.instanceId)), 30_000, "previous host unregister timed out");
     host = await launchHost(binary, fixtureArgs, true);
     await waitFor(async () => {
-      const candidate = (await reader!.listEntries()).find(value => value.pid === host.pid && value.instanceId !== previousEntry.instanceId);
+      const candidate = (await reader!.listEntries()).find(value =>
+        value.instanceId !== previousEntry.instanceId && ownsPublication(host, value));
       if (candidate === undefined) return false;
       const resumed = await reader!.snapshot(candidate);
       if (resumed.status !== "ok") return false;

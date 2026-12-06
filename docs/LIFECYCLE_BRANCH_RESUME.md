@@ -45,7 +45,7 @@ Before running the canary locally, run `bun install --frozen-lockfile` in the re
 The script executes 11 stages in order (`CANARY_STAGES`):
 
 1. `prepare`: reads `version` and `engines.bun` from OMP's `package.json`, checks the running Bun version, creates a `0700` temporary root and private `HOME`, and verifies `omp --version` is stock mainline `>= 18.1.20` (retaining the manifest version in the report on pre-flight failure).
-2. `publish`: sets `collab.autoStart` to `control` in the private `HOME`, verifies `omp config get collab.autoStart --json` read-back, starts an interactive OMP fixture (`env -i` in `tmux` on POSIX, or a hidden PowerShell console on Windows), and waits up to 90 seconds for `<HOME>/.omp/run/collab-hosts` to publish the PID's discovery file.
+2. `publish`: sets `collab.autoStart` to `control` in the private `HOME`, verifies `omp config get collab.autoStart --json` read-back, starts an interactive OMP fixture (`env -i` in `tmux` on POSIX, or a hidden PowerShell console on Windows), and waits up to 90 seconds for a discovery file in `<HOME>/.omp/run/collab-hosts` from the launched PID. On Windows, OMP 19.4.2 and newer can publish from a verified direct child instead.
 3. `snapshot`: queries `snapshot` through `OmpHostReader` and requires `generation` `1`, `access: "control"`, and the expected fixture model.
 4. `stale-generation`: queries `link` for `generation + 1` in `view` mode and requires `refused`.
 5. `view`: resolves a `view` capability and connects the embedded `GuestClient`, requiring `phase === "live"` and `readOnly === true`.
@@ -56,7 +56,7 @@ The script executes 11 stages in order (`CANARY_STAGES`):
 10. `continue`: stops the OMP process, waits up to 30 seconds for exit and revocation (`gone` or entry removed), relaunches OMP with `--continue` in the same working directory, requires a new `instanceId` at `generation` `1` with prior capabilities returning `refused` or `gone`, and confirms a fresh **View** transcript retains the pre-stop prompt.
 11. `unregister`: stops all started OMP processes, verifies their discovery entries are removed or `gone`, runs `omp collab list` if needed so OMP prunes any dead file, and removes the empty discovery directory and temporary root.
 
-On Windows (`platform: "windows"`), the hidden console has no keystroke transport and stops with `taskkill.exe /PID <pid> /T /F`, closing its named pipe. The runner executes `continue` and `unregister` while marking `new-generation`, `fork`, and `branch-rewind` as `skipped`; `parseCanarySummary` rejects any other skip pattern on Windows, and skipped stages are not passed transitions.
+On Windows (`platform: "windows"`), the hidden console has no keystroke transport. The runner uses the same discovery PID check when continuing a session and stops the original launcher and its children with `taskkill.exe /PID <pid> /T /F`, closing the named pipe. The runner executes `continue` and `unregister` while marking `new-generation`, `fork`, and `branch-rewind` as `skipped`; `parseCanarySummary` rejects any other skip pattern on Windows, and skipped stages are not passed transitions.
 
 ### Retained-Mac stable lane
 

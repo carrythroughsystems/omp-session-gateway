@@ -370,8 +370,12 @@ switch ($p.action) {
     @{ ompPid = $ownedPid } | ConvertTo-Json -Compress
   }
   'publication' {
+    $launcherPid = [int]$p.ompPid
+    # OMP 19.4.2+ can publish from a direct child; the launcher still owns teardown.
+    $childPids = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$launcherPid" -Property ProcessId | Select-Object -ExpandProperty ProcessId)
     $entries = @(Get-ChildItem "$env:USERPROFILE\.omp\run\collab-hosts\*.json" -ErrorAction SilentlyContinue)
-    $owned = @($entries | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json } | Where-Object { $_.pid -eq $p.ompPid })
+    $owned = @($entries | ForEach-Object { Get-Content -Raw -LiteralPath $_.FullName | ConvertFrom-Json } |
+      Where-Object { $_.pid -eq $launcherPid -or $_.pid -in $childPids })
     @{ namedPipe = $owned.Count -eq 1 -and $owned[0].endpoint.StartsWith('\\.\pipe\') } | ConvertTo-Json -Compress
   }
   'stopOmp' {
