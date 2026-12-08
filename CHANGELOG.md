@@ -6,6 +6,15 @@ The format is based on Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+## [v0.14.1] — 2026-12-08
+
+This release uses stock OMP v19.4.9 as its engineering baseline. The 1 changelog entry below records the changes since v0.14.0. Historical receipts do not qualify these bytes.
+
+### Fixed
+
+- Name a failed required check on a release-driver pull request in the driver's idle detail and post
+  it once to the tracking issue, instead of waiting silently for a rerun nobody was told to start.
+
 ## [v0.14.0] — 2026-12-06
 
 This release uses stock OMP v19.4.6 as its engineering baseline. The 4 changelog entries below record the changes since v0.13.0. Historical receipts do not qualify these bytes.
