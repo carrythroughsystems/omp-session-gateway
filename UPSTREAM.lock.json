@@ -1,14 +1,14 @@
 {
   "$schema": "./schemas/upstream-lock.schema.json",
   "status": "pinned-main",
-  "observedAt": "2026-12-06",
+  "observedAt": "2026-12-08",
   "repository": "https://github.com/can1357/oh-my-pi",
-  "tag": "v19.4.6",
-  "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
-  "packageVersion": "19.4.6",
+  "tag": "v19.4.9",
+  "commit": "67e3ac158b31c811b126d7e0e201ce62c60001b7",
+  "packageVersion": "19.4.9",
   "packageVersions": {
-    "@oh-my-pi/pi-coding-agent": "19.4.6",
-    "@oh-my-pi/pi-wire": "19.4.6",
+    "@oh-my-pi/pi-coding-agent": "19.4.9",
+    "@oh-my-pi/pi-wire": "19.4.9",
     "@oh-my-pi/collab-web": "16.3.6"
   },
   "bunVersion": "1.4.5",
@@ -30,6 +30,7 @@
     "packages/collab-web/src/lib/client.ts"
   ],
   "notes": [
+    "Baseline moved to published mainline OMP v19.4.9 on 2026-12-08 (issue #715). Registry v1, collab.autoStart settings, discovery files and their local-socket and named-pipe paths are unchanged from v19.4.6: registry.ts and settings.ts did not change, and COLLAB_PROTO stays 3 with an unchanged relay envelope. PR #21460 (merge 86d4a8e3b1; commits 707733c644 and 6346c67964) adds an optional file identity and atRecordStart flag to fetch-transcript and an optional file to transcript replies, so a host restarts a guest's read after a transcript rewrite; reads that omit them, as the embedded client's do, behave as before. 676fc5fc3c adds optional SessionState continueShortcuts, 30c45fde80 and e25b7ceb57 add optional bash command highlights to AgentProgress, and fd17475016 routes collab agent chat through sendOperatorMessage for extension agents; all are additive frames or fields inside relay payloads that the gateway forwards without reading. The remaining relevant-path commits (100a4b5327 for PR #14208, 59d594030b, 98ded4aee2, 514a2a8271, ecb68eb148, 01a7159fd6, 33f7a57cdb, c33d59ada6, 5ef5baeb56, the 4a2eed112d merge, and the 19.4.7 to 19.4.9 version bumps) change extension APIs, TUI types, a collab-web test and package versions only. @oh-my-pi/pi-wire advances to 19.4.9 in this lock; the embedded client keeps its v19.4.6 collab-web provenance and pi-wire 19.4.6 pin. scripts/upstream-pins.ts derived the tag, commit, tree, package versions, and the Darwin arm64 and Windows x64 native pins. Minimum host v18.1.20 is unchanged; this engineering pin records no canary run or release qualification.\"",
     "Baseline moved to published mainline OMP v19.4.6 on 2026-12-06. Registry v1, discovery, collab settings and IPC endpoint naming are unchanged from v19.1.1; the new touch broker is a separate daemon protocol. The collaboration link codec moved into pi-wire without changing COLLAB_PROTO 3, link format or relay envelopes. The host send queue dropped its entry-count cap but remains byte-bounded. Since v19.2.0 rewind branches into a new session and rotates the collaboration generation. The canary's Linux branch-rewind failures since v19.2.1 and Windows publication timeouts since v19.4.2 (where a Windows host publishes from a direct child of OMP's launcher process) were harness artifacts fixed by PR #703; the pull-request canary at 108371f8 (run 47678502596) installed 19.4.6 and passed all eleven Linux stages and every supported Windows stage. The verified npm Windows x64 addon is now pi_natives.win32-x64.node; the Darwin arm64 file name is unchanged. Minimum host v18.1.20 and published release qualification are unchanged.",
     "Baseline moved to published mainline OMP v19.1.1 on 2026-11-23. scripts/upstream-pins.ts derives the commit, tree, package versions and both official native pins; registry sha512 integrity and sha1 shasum are verified before hashing, and both native file names are unchanged. Relative to v18.20.0, registry.ts, settings.ts and docs/collab.md are byte-identical; minimum host 18.1.20, registry v1, discovery paths, query shapes, COLLAB_PROTO 3 and the relay envelope remain unchanged. The changes below shipped in v19.1.0; v19.1.1 changes the relevant paths only in docs/extensions.md (extension todo backends) and package versions. Native IPC moves from crates/pi-natives to crates/natives (35d76ddd82) and adds TCP and raw-upgrade primitives (3302a13eed); endpoint.rs, unix.rs and windows.rs are unchanged, and the registry still serves one lines-framed request and response per local connection. The host accepts writer-only resume and deliver-queue guest frames and an optional prompt followUp flag (82e8e939a7), coalesces queued subagent progress per agent id (8e784dd326, 8ef822a102), and re-encodes the session's new agent_pause as the agent_end with isTerminal false and yielded flags that 18.20.0 hosts already sent (loop-end-wire.ts), so guest frames stay compatible. collab-web changes lib/client.ts (failed-welcome rejoin, image and followUp prompts, resume and deliver-queue senders), streaming Markdown, and the bash, resolve and web-search renderers; the embedded client adopts them through its own reviewed refresh recorded in packages/collab-client/upstream/UPSTREAM.json, not through this host pin. The daily canary resolving npm latest passed every Linux stage and every supported Windows stage on 19.0.0, 19.0.1 and 19.1.0 (runs 44577425931, 44779508819, 44923572742 and 45044046190), and the pull-request canary at c945ade8 (run 45122265372) installed 19.1.1 and passed the same stages. This source pin is not a candidate, qualification or installed-byte smoke result; published v0.12.0 and its v18.20.0 qualification remain unchanged.",
     "Baseline moved to published mainline OMP v18.20.0 on 2026-11-13. scripts/upstream-pins.ts derives the commit, tree, package versions and both official native pins; registry sha512 integrity and sha1 shasum are verified before hashing. Relative to v18.18.0, registry.ts, settings.ts, docs/collab.md and native IPC sources are byte-identical; minimum host 18.1.20, registry v1, discovery and relay envelope remain unchanged. Host per-peer backlog shedding adds error.resync and re-hello recovery; select requests add optional approval metadata. collab-web changes lib/client.ts and ask/task rendering, including HTML-form ask results; the embedded client adopts them through its own reviewed refresh recorded in packages/collab-client/upstream/UPSTREAM.json, not through this host pin. Upstream 7027a619a41c1eccdae6a5f07de91c43e2a487e3 changes successful rewind status to Rewound N turns; the canary matcher accepts the counted singular and plural forms as well as the old text. This source pin is not a live canary, candidate, qualification or installed-byte smoke result; published v0.11.0 and its qualification remain unchanged.",
@@ -50,9 +51,9 @@
     "The embedded client keeps its collab-web provenance and npm pi-wire pin at v18.4.2. Upstream collab-web at v18.5.1 differs from v18.4.2 only in its changelog and the transcript/math.ts Markdown performance changes first shipped in v18.4.12; this host-only baseline update does not import them. Client provenance and local modifications remain recorded independently in packages/collab-client/upstream/UPSTREAM.json.",
     "scripts/upstream-pins.ts derived the tag, commit, tree, package versions, and both native pins. The Darwin arm64 native hashes identify the official 18.5.1 npm tarball and its pi_natives.darwin-arm64.node payload; the tarball matched the registry sha512 integrity and sha1 shasum before hashing. These measured source-build inputs are not a qualification result. The script requires every relevant path to exist at the tag: collab settings live in packages/coding-agent/src/collab/settings.ts, and the earlier packages/coding-agent/src/config/settings-schema.ts entry named a file upstream deleted before v18.4.2."
   ],
-  "tree": "e9f2acde2288796675e4d878fdb9d7f2d7542563",
+  "tree": "2f18c79ed3e3985410c01b1e45ffd4fcccab3507",
   "darwinArm64Native": {
-    "tarballSha256": "7da24780ea3c74583eddc4f0a14757eddc70d14e16cfb40bafa81a38d7044f20",
-    "binarySha256": "c21ded08f2a875150ee43a6f1a4c43a1727196ce4dfbfbdcfeb790f52d5b7fd0"
+    "tarballSha256": "3859d0c7fb4bd9640060b28c3e0fc9bfc28c8cf82bef0b65e67f8c44068a7796",
+    "binarySha256": "564e6c45ce1dae2619d139501f54c81931a3601ae0f3ecdd4154579dd276950d"
   }
 }
