@@ -1,19 +1,15 @@
 # Release status
 
-## Engineering update — OMP v19.4.6 (not a release)
+## Engineering update — OMP v19.4.9 (not a release)
 
-The host baseline and embedded browser client advance to stock OMP v19.4.6
-(`e8c09171198f8efaff4aefd54c8ce892a529b742`, tree
-`e9f2acde2288796675e4d878fdb9d7f2d7542563`). The registry and relay contracts
-and the v18.1.20 minimum host are unchanged. From v19.2.0 on, rewind revokes the
-old collaboration room and publishes a new generation. The canary's Linux rewind
-and Windows publication failures since v19.2.1 and v19.4.2 were harness
-artifacts fixed in #703; the pull-request canary at `108371f8` (run 47678502596)
-installed 19.4.6 and passed every Linux stage and every supported Windows stage.
-
-A release request still runs the canary pinned to its exact version. This
-update records no candidate, qualification, signed publication, or
-installed-byte smoke. Published v0.13.0 and its evidence below are unchanged.
+The host baseline advances to stock OMP v19.4.9
+(`67e3ac158b31c811b126d7e0e201ce62c60001b7`, tree
+`2f18c79ed3e3985410c01b1e45ffd4fcccab3507`); the embedded browser client stays on
+v19.4.6 source. The registry and relay contracts and the v18.1.20 minimum host are
+unchanged. PR #21460 (merge `86d4a8e3b1`) adds optional transcript-rewrite fields
+that the gateway does not read. This update records no canary run, candidate,
+qualification, signed publication, or installed-byte smoke. Published v0.14.0 and
+its evidence below are unchanged.
 
 <!-- release-generate:current:start -->
 ## Mainline v0.14.0 — published stable

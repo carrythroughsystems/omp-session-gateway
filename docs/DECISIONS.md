@@ -965,6 +965,22 @@ published v0.7.6 remains qualified on v18.8.9.
 
 ---
 
+**Engineering baseline update (2026-12-08):** Pin mainline v19.4.9
+(`67e3ac158b31c811b126d7e0e201ce62c60001b7`, tree
+`2f18c79ed3e3985410c01b1e45ffd4fcccab3507`) for issue #715. `scripts/upstream-pins.ts`
+derives the agent and wire packages at `19.4.9`, collab-web `16.3.6`, and the
+Darwin arm64 and Windows x64 native digests. Registry v1, `collab.autoStart`,
+discovery and query endpoints, `COLLAB_PROTO` 3, and the relay envelope are
+unchanged. PR #21460 (merge `86d4a8e3b1`) adds an optional transcript file identity
+and `atRecordStart` flag so a host restarts a read after a rewrite; `676fc5fc3c`,
+`30c45fde80` and `e25b7ceb57` add optional session and progress fields. The gateway
+reads none of them and the embedded client keeps its v19.4.6 provenance.
+
+Keep the `18.1.20` minimum. No canary run is recorded for 19.4.9. This is an
+engineering pin, not a release qualification.
+
+---
+
 **Engineering baseline update (2026-12-06):** Pin mainline v19.4.6
 (`e8c09171198f8efaff4aefd54c8ce892a529b742`, tree
 `e9f2acde2288796675e4d878fdb9d7f2d7542563`) and embed the client from the same source.

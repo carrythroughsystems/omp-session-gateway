@@ -46,17 +46,19 @@ Qualified attention and lifecycle scope covers the Mac-guest new-generation, for
 
 Stock mainline OMP `>= 18.1.20` ([PR #11908](https://github.com/can1357/oh-my-pi/pull/11908), commit `4999b98bd5`) is the minimum supported OMP version: set `collab.autoStart` ([Operator settings](OMP_INTEGRATION.md#1-operator-settings)) and start participating sessions with plain `omp`.
 
-The engineering host baseline is `v19.4.6` in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json), the qualified host baseline is in the matrix below, and the embedded browser client is pinned to the same source (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.4.6`) in [`packages/collab-client`](../packages/collab-client/README.md).
+The engineering host baseline is `v19.4.9` in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json), the qualified host baseline is in the matrix below, and the embedded browser client stays pinned to `v19.4.6` source (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.4.6`) in [`packages/collab-client`](../packages/collab-client/README.md).
 
 Under registry v1, the gateway validates only the fields it reads and ignores unknown additive fields ([ADR-028](DECISIONS.md#adr-028--consume-mainline-omp-discovery-and-resolve-capabilities-only-at-launch)); a registry major bump or a changed type on a consumed field requires a gateway update.
 
-Upstream reviews across OMP releases through `v19.4.6` verified that registry v1, the discovery file format and native IPC query contract, the relay envelope layout, and `collab.autoStart` match this contract ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). The embedded client preserves non-UTF-8 byte arrays in bash `details.trace` without rendering shell trace visualizations, and adapts single-message `wait` results from pre-`v18.17.0` OMP hosts.
+Upstream reviews across OMP releases through `v19.4.9` verified that registry v1, the discovery file format and native IPC query contract, the relay envelope layout, and `collab.autoStart` match this contract ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). The embedded client preserves non-UTF-8 byte arrays in bash `details.trace` without rendering shell trace visualizations, and adapts single-message `wait` results from pre-`v18.17.0` OMP hosts.
 
 The [POSIX canary](LIFECYCLE_BRANCH_RESUME.md#daily-upstream-canary) checks in-place rewinds through OMP 19.1.x and room rotation from OMP 19.2.0. The `in a new session` status suffix now means the same instance must publish the next generation and refuse old **View** and **Control** links.
 
 The daily canary, which installs npm `latest`, passed every Linux stage and every supported Windows stage on 19.0.0, 19.0.1 and 19.1.0, and the pull-request canary passed the same stages on 19.1.1, with `new-generation`, `fork` and `branch-rewind` the stages Windows skips by design. A release request still runs the canary pinned to its exact version; these runs are **Tested** evidence, not release qualification.
 
 Starting with OMP `v19.2.0`, a successful rewind creates a new session and rotates the collaboration generation instead of keeping the room open. The canary's Linux `branch-rewind` failures since `v19.2.1` and Windows `publish` timeouts since `v19.4.2` were harness artifacts fixed in #703; the pull-request canary at `108371f8` (run 47678502596) installed 19.4.6 and passed all eleven Linux stages and every supported Windows stage, with `new-generation`, `fork` and `branch-rewind` the stages Windows skips by design. This source refresh does not qualify the new baseline on any platform.
+
+`v19.4.9` keeps registry v1, discovery, `collab.autoStart` and `COLLAB_PROTO` 3. Its transcript-rewrite restart ([PR #21460](https://github.com/can1357/oh-my-pi/pull/21460), merge `86d4a8e3b1`) and the continue-shortcut (`676fc5fc3c`) and bash-highlight (`30c45fde80`, `e25b7ceb57`) fields are optional additions inside relay payloads; a `fetch-transcript` without the new fields reads as before. No canary run or qualification is recorded for `v19.4.9`.
 
 <!-- release-generate:qualification:start -->
 | Surface | Current contract | Qualification |
