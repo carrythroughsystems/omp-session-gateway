@@ -1,5 +1,16 @@
 # Release status
 
+## Engineering update — OMP v19.6.1 (not a release)
+
+The host baseline advances to stock OMP v19.6.1
+(`5ab17fa19e9128932c8cf8a923704e82870fd913`, tree
+`31413df5865e67fb7b00081a7f730c1376ceb813`); the embedded browser client stays on
+v19.4.6 source. The registry and relay contracts and the v18.1.20 minimum host are
+unchanged. PR #22028 (`49ed580fc3`) adds an optional snapshot `inputKind`, and PR
+#22029 and PR #22275 add optional relay fields; the gateway reads none of them.
+This update records no canary run, candidate, qualification, signed publication,
+or installed-byte smoke. Published v0.14.0 and its evidence below are unchanged.
+
 ## Engineering update — OMP v19.4.9 (not a release)
 
 The host baseline advances to stock OMP v19.4.9

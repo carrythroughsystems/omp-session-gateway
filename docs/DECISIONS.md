@@ -965,6 +965,24 @@ published v0.7.6 remains qualified on v18.8.9.
 
 ---
 
+**Engineering baseline update (2026-12-15):** Pin mainline v19.6.1
+(`5ab17fa19e9128932c8cf8a923704e82870fd913`, tree
+`31413df5865e67fb7b00081a7f730c1376ceb813`) for issue #724. `scripts/upstream-pins.ts`
+derives the agent and wire packages at `19.6.1`, collab-web `16.3.6`, and the
+Darwin arm64 and Windows x64 native digests. Registry v1, `collab.autoStart`,
+discovery and query endpoints, `COLLAB_PROTO` 3, and the relay envelope are
+unchanged. PR #22028 (`49ed580fc3`, `368eaed935`, `b000b7ce29`) adds an optional
+snapshot `inputKind` that the gateway's snapshot parser ignores; PR #22029
+(`c19a0ed6d4`, `92163c5db5`) mirrors plan review through the existing `ui-request`
+frames; PR #22275 and PR #22277 (`062b210dac`, merge `05df34dbd0`) and `4893af068d`
+add optional compaction and retry fields inside relay payloads. The gateway reads
+none of them and the embedded client keeps its v19.4.6 provenance.
+
+Keep the `18.1.20` minimum. No canary run is recorded for 19.6.1. This is an
+engineering pin, not a release qualification.
+
+---
+
 **Engineering baseline update (2026-12-08):** Pin mainline v19.4.9
 (`67e3ac158b31c811b126d7e0e201ce62c60001b7`, tree
 `2f18c79ed3e3985410c01b1e45ffd4fcccab3507`) for issue #715. `scripts/upstream-pins.ts`
