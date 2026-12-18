@@ -411,6 +411,24 @@ or reports it as pending input through `inputKind` and the gateway consumes that
 coordinator must accept and ignore them without dropping the connection; new sources do not emit
 them ([Fleet notifications](PROTOCOL.md#fleet-notifications)).
 
+### Label input requests and narrow alerts — 2026-12-18
+
+**Decision:** Amend ADR-017, ADR-019 and ADR-048. Label cards and tray entries **Approval**,
+**Question** or **Other dialog** when OMP reports the kind. Keep all requests in **Needs you**,
+but alert and count only writable approvals (including plan reviews), questions and requests of
+unknown kind. A dialog becoming an approval or question gets a new request ID and receipt time
+even if `inputRequired` stays true, so a hold or launch cannot transfer to it. A return to a
+dialog keeps the ID and clears the prior notification.
+
+**Evidence:** OMP's [registry contract](https://github.com/can1357/oh-my-pi/blob/v19.8.2/docs/collab.md)
+reports the most urgent pending `inputKind` without exposing the prompt. A slash-command picker
+does not warrant a phone interruption. OMP now mirrors plan reviews as approvals, closing the
+plan-review gap above on hosts that mirror them.
+
+**Compatibility:** Missing or unfamiliar OMP kinds retain the boolean fallback. The source
+filters request IDs before sending the fleet feed; older sources may still alert for dialogs.
+Neither the feed nor the Push v2 or v3 payload carries the kind.
+
 ## ADR-020 — Measure network paths adaptively and acknowledge remote actions
 
 **Status:** Accepted

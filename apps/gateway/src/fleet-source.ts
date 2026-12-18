@@ -6,6 +6,7 @@ import {
   MAX_SOURCE_FLEET_GRANTS,
   fleetGrantVerifier,
   fleetOwnerDigest,
+  hasAlertableAsk,
   parseFleetBearer,
   parseFleetFeedEvent,
   parseFleetOrigin,
@@ -89,7 +90,7 @@ function projectSession(session: SessionMetadata): FleetFeedSession {
   return {
     instanceId: session.instanceId,
     generation: session.generation,
-    ...(session.inputRequired && session.canControl && session.ask !== undefined ? { requestId: session.ask.requestId } : {}),
+    ...(hasAlertableAsk(session) ? { requestId: session.ask.requestId } : {}),
   };
 }
 

@@ -264,6 +264,32 @@ describe("Web Push service", () => {
     expect(host).not.toMatch(/(^|\.)(invalid|test|example|localhost)$/u);
   });
 
+  test.each(["ask", "approval"] as const)("excludes dialogs from replay and badges, alerts on %s, then clears on de-escalation", async kind => {
+    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 });
+    const transport = new RecordingTransport();
+    const dialog = { ...observedSession(true), inputKind: "dialog" as const };
+    const other = { ...dialog, instanceId: "push-second-dialog" };
+    const sample = (session: ObservedSessionInput) => registry.reconcile({ observed: [other, session], retained: new Set() });
+    sample(dialog);
+    const service = await PushService.open({ config: config(await createRoot()), registry, transport, endpointSpacingMs: 0 });
+    try {
+      await service.subscribe("dev-localhost", { version: PUSH_API_VERSION, detailLevel: "private", subscription });
+      sample({ ...dialog, busy: true });
+      await service.flush();
+      expect(transport.calls).toEqual([]);
+      sample({ ...dialog, inputKind: kind });
+      const requestId = registry.snapshot().sessions.find(session => session.instanceId === dialog.instanceId)!.ask!.requestId;
+      sample(dialog);
+      sample(observedSession(false));
+      registry.clear();
+      await service.flush();
+      const messages = transport.calls.map(call => parseAttentionPushMessage(JSON.parse(call.payload)));
+      expect(messages.map(message => [message.type, message.requestId, message.pendingAskCount])).toEqual([
+        ["attention", requestId, 1], ["clear", requestId, 0],
+      ]);
+    } finally { await service.stop(); }
+  });
+
   test("a busy-to-idle transition updates the directory without sending a push", async () => {
     const root = await createRoot();
     const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10 });

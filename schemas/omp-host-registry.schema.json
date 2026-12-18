@@ -55,6 +55,7 @@
         "participants": { "$ref": "#/$defs/nonnegativeInteger" },
         "relayConnected": { "type": "boolean" },
         "inputRequired": { "type": "boolean" },
+        "inputKind": { "type": ["string", "null"], "description": "approval, ask, or dialog. Unknown strings are ignored." },
         "busy": { "type": ["boolean", "null"] },
         "access": { "enum": ["view", "control"] }
       }

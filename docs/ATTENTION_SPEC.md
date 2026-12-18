@@ -15,13 +15,13 @@ What may **OMP Sessions** display outside the collaboration client, and where do
 The directory and notification layer handle only bounded metadata:
 
 - normalized session title and working-directory basename (`title`, `cwdLabel`);
-- boolean `inputRequired` and optional boolean `busy` activity;
+- boolean `inputRequired`, optional `inputKind`, and optional boolean `busy` activity;
 - an opaque gateway-minted `ask.requestId` and daemon receipt timestamp (`ask.since`);
 - optional bounded `ask.preview` and `ask.optionCount` fields in the browser schema.
 
-The directory never renders transcripts, prompt choices, prefills, answers, or capabilities. Stock OMP `>= 18.1.20` supplies boolean `inputRequired`, and OMP `>= 18.2.9` adds boolean `busy` ([Additive activity compatibility](OMP_INTEGRATION.md#additive-activity-compatibility)).
+The directory never renders transcripts, prompt choices, prefills, answers, or capabilities. Stock OMP `>= 18.1.20` supplies boolean `inputRequired`, OMP `>= 18.2.9` adds boolean `busy`, and OMP `>= 19.4.10` can report the highest-priority pending `inputKind` ([OMP integration](OMP_INTEGRATION.md#additive-activity-compatibility)).
 
-Neither supplies request text, so `ask.preview` and `ask.optionCount` are omitted: the hero shows `Waiting for your input` (or `Waiting for your input — Control unavailable` when read-only), **Preview** alerts fall back to **Session** detail, and **Control** opens the live request in the embedded collaboration client.
+Cards and request trays label known kinds **Approval** (including plan reviews), **Question** (including forms), or **Other dialog** (other pickers and editors), in that priority order. Without a known kind the label is omitted. OMP supplies no request text, so `ask.preview` and `ask.optionCount` are omitted: the hero shows `Waiting for your input` (or `Waiting for your input — Control unavailable` when read-only), **Preview** alerts fall back to **Session** detail, and **Control** opens the live request in the embedded collaboration client.
 
 ## Directory behavior
 
@@ -31,7 +31,7 @@ How does `apps/web/src/app.ts` order and render the home screen across single-ho
 - Multi-host queue ordering: under **All hosts** across multiple configured sources (`sources.size > 1`), waiting and held rows sort by `observed waiting order` (when this open page first observed each exact request, tie-breaking by configured source order, `instanceId`, and `requestId`).
 - Hero layout: when at least one unheld request is waiting, the oldest becomes the **Up next** hero card, remaining unheld waiting rows appear under **Then**, held rows appear under **On hold · N**, and non-waiting rows appear under **Live sessions · N** (or **Sessions · N** with the incomplete-coverage summary above the queue when scope coverage is incomplete).
 - All-held summary: when every waiting request in view is held, `Needs you` renders `Queue clear · N on hold — handle at desk` (or `N on hold · some hosts unavailable` / `N on hold · checking other hosts` when coverage is incomplete) instead of an **Up next** hero, followed by **On hold · N** and non-waiting rows.
-- Working list (`Sessions`, pill `Live · N` or `Listed · N`, including device-locally hidden rows): on complete host and alert coverage, renders **All clear** (`Nothing needs you.`, plus `Alerts are on for input requests.` when alerts cover the view) and **Live sessions** sorted newest-first by `startedAt`.
+- Working list (`Sessions`, pill `Live · N` or `Listed · N`, including device-locally hidden rows): on complete host and alert coverage, renders **All clear** (`Nothing needs you.`, plus `Alerts are on for approvals and questions.` when alerts cover the view) and **Live sessions** sorted newest-first by `startedAt`.
 - Settings hint and incomplete coverage: on a single host or local scope with alerts `idle` or `blocked`, **All clear** adds **Enable alerts to get pinged** or **Alerts blocked · Settings**; incomplete host or alert coverage renders **Host coverage incomplete** (or `Checking host coverage`) and labels the list **Sessions**.
 - Empty state (`Sessions`, no count pill): on complete unfiltered coverage, `#empty-state` renders **No live sessions** (`Start an interactive OMP process.`) with `collab.autoStart` guidance and **New session** (`#empty-new-session`); when filtered to one host or when coverage is incomplete, denied, withdrawn, or expired, `.empty-state-detail` explains why and offers **All hosts** when filtered.
 - Hero actions and **Options** tray: the primary hero button is **Open request** (`canControl: true`) or **View transcript** (`canControl: false`), opening the floating request tray. Every **Up next** hero renders **Options**, opening the **This request** tray (`#tray`) with **Hold for desk** and **View transcript** (full-screen **View** when `canView` is `true`), and any `ask.preview` renders verbatim without uppercasing alongside `N option(s) to pick from` (`ask.optionCount`).
@@ -64,12 +64,14 @@ The home gateway persists one `detailLevel` per browser subscription endpoint in
 
 ## Notification lifecycle
 
-When does the gateway send or clear an attention notification, and how is delivery paced? Each accepted `false → true` `inputRequired` edge mints a fresh opaque `requestId` and daemon receipt timestamp (`ask.since`), preserved across consecutive `true` polls; only **Control**-capable (`canControl: true`) sessions emit `attention` pushes because read-only **View** sessions cannot answer requests.
+When does the gateway send or clear an attention notification, and how is delivery paced? Each accepted `false → true` `inputRequired` edge mints a fresh opaque `requestId` and daemon receipt timestamp (`ask.since`). Leaving `dialog` for any other kind (an approval, a question, or an unreported kind) also renews both even if `inputRequired` stays true. Holds, launches and clears for the previous ID cannot apply to the replacement, and an open request tray follows the replacement instead of reporting an answer. Other consecutive `true` observations, including a return to `dialog`, keep the identity.
+
+An **alertable request** is waiting, **Control**-capable and either an approval, a question or of unknown kind. Unknown includes older hosts and unrecognized OMP strings. Other dialogs still count in **Needs you**, support **Hold for desk** and block **All clear**, but never trigger a push, app badge or **Next ask** nudge. A return to `dialog` clears a previously displayed alert without removing the card.
 
 Answering, removing, expiring, or replacing a request queues an exact `clear` before any replacement `attention` (Push v2 JSON shapes in [Web Push notification envelopes](PROTOCOL.md#web-push-notification-envelopes)):
 
 - Replacement tags: `apps/web/src/service-worker.ts` uses one tag per local session (`omp-attention-<instanceId>`) and `omp-attention-<binding>-<instanceId>` for a remote fleet source, where `<binding>` is the 22-character base64url source binding in [Fleet notifications in Protocol](PROTOCOL.md#fleet-notifications).
-- Notification `data` and badge: the worker stores `{ version, type: "attention", source?, instanceId, requestId }` with `source` on Push v3 remote alerts only. The badge counts known waiting **Control**-capable requests only.
+- Notification `data` and badge: the worker stores `{ version, type: "attention", source?, instanceId, requestId }` with `source` on Push v3 remote alerts only. The badge counts known alertable requests only, including held ones.
 - Exact-request clear matching: a `clear` closes a displayed notification only when its stored `requestId` matches (waiting out an in-memory 2,000 ms settle window and re-querying if shown within 2,000 ms in the current worker lifetime; notices inherited across a worker restart close immediately), so a delayed clear cannot close a newer request.
 - Replacement and deduplication: a different request on the same tag replaces the older notification silently on Push v2. Push v3 re-alerts if that older request is still displayed. Duplicate request deliveries do not re-alert.
 - Urgency, TTL, and absent `Topic`: pushes use `high` urgency, a 5-minute TTL, and no Web Push `Topic` header; Firebase Cloud Messaging (FCM) treats `Topic` as a collapse key and throttles collapsible messages to 20 per app per device (refilling 1 every 3 minutes), whereas omitting `Topic` avoids that throttle and delivers all unexpired pushes when an offline device reconnects.
@@ -84,7 +86,7 @@ How does tapping a notification open **Control** without exposing a capability? 
 - In-page handoff (`routeInPage`): the service worker never navigates an existing window ([ADR-017](DECISIONS.md#adr-017--deliver-actionable-attention-through-metadata-only-web-push), [ADR-018](DECISIONS.md#adr-018--activate-pwa-upgrades-automatically-without-interrupting-live-collaboration)).
 - Window focus and message acceptance: the worker focuses the most recently focused same-origin window client and posts `omp-notification-route` over a `MessageChannel` ([ADR-017](DECISIONS.md#adr-017--deliver-actionable-attention-through-metadata-only-web-push)), waiting up to 3 seconds for `omp-notification-route-accepted` so an open page revalidates fresh metadata in place and keeps an already-open session when its authority matches.
 - Fallback shell route: when no same-origin window is open or accepts within 3 seconds, `clients.openWindow()` opens `/collab/{instanceId}?request={requestId}`. The route rejects duplicate, extra, fragment-bearing, or malformed parameters, and `app.ts` synchronously scrubs the URL to `/` before networking.
-- Attention tap (**Control**): loads fresh authenticated metadata and calls `POST /api/v1/sessions/:instanceId/launch` (`mode: "control"`) only when the same `instanceId` has the exact `requestId`, `inputRequired: true`, and `canControl: true`; otherwise keeps the directory with `That notification changed or expired. Choose a current session.` (or keeps an open session and shows `That alert changed or expired.` in its triage bar when that bar is hidden).
+- Attention tap (**Control**): loads fresh authenticated metadata and calls `POST /api/v1/sessions/:instanceId/launch` (`mode: "control"`) only when the same `instanceId` has the exact `requestId` and the request remains alertable; otherwise keeps the directory with `That notification changed or expired. Choose a current session.` (or keeps an open session and shows `That alert changed or expired.` in its triage bar when that bar is hidden).
 - A tap with unrecognized metadata, including an older notification left over from before the update, only focuses the open app or opens the directory; it does not hand off a route.
 - The updated worker closes pre-upgrade stop notices on the next push for that session and whenever the open app reconciles notifications.
 - If the previous worker opens a retired stop route during the upgrade, the gateway serves the directory with the expired notice and never launches a session.
@@ -113,7 +115,7 @@ The section summary reads `All selected hosts covered` when every selected sourc
 
 ### Alert content
 
-Fleet alerts (`version: 3`) use the same fixed title as Push v2: `OMP session needs attention`.
+Fleet alerts (`version: 3`) use the same fixed title as Push v2: `OMP session needs attention`. Each source sends a request ID only for alertable requests. Neither the feed nor a push includes `inputKind`, so older sources can still alert for other dialogs until upgraded.
 
 - Detail levels: `private` omits `body`. At `session` and `preview` (`preview` behaves as `session` for every fleet alert), a remote source alert shows `<configured host label> · <6-char instanceId suffix>` — never a session title, working directory, or preview — and a local alert prefixes `fleet.label` before local `session` detail.
 - Tags and re-alerting: remote alerts use tag `omp-attention-<binding>-<instanceId>`, while coordinator-local sessions keep `omp-attention-<instanceId>` so Push v2 and Push v3 alerts for the same local session replace rather than duplicate each other. A new ask replacing an older displayed ask sets `renotify: true`; duplicate deliveries do not re-alert.
@@ -131,7 +133,7 @@ Ordering and restart reconciliation span the service worker (`packages/protocol/
 
 ### Badge and All clear
 
-- App badge and persistent last-known asks: the badge counts known waiting **Control**-capable requests across `local` and selected `current` or `stale` sources. Each source's last-known asks (persisted in IndexedDB across app and phone restarts from the last fresh snapshot plus subsequent pushes and clears; cleared asks are never counted again) remain counted during an outage, and `count === 0` with `complete: false` shows the platform's unnumbered marker instead of clearing.
+- App badge and persistent last-known asks: the badge counts known alertable requests across `local` and selected `current` or `stale` sources. Each source's last-known asks (persisted in IndexedDB across app and phone restarts from the last fresh snapshot plus subsequent pushes and clears; cleared asks are never counted again) remain counted during an outage, and `count === 0` with `complete: false` shows the platform's unnumbered marker instead of clearing.
 - Directory `All clear` gating: **All clear** renders only when every host in scope has a fresh snapshot, every selected alert source globally is `Covered`, and zero requests are waiting or held.
 - Incomplete coverage summary: uncovered selected alert sources show **Host coverage incomplete** (`Known work only. Alerts unavailable for <hosts>.`, even if a snapshot poll also failed); otherwise failed or in-flight snapshot polls show `N of M hosts up to date. Other sessions may be missing.` (or `Refreshing the rest.`) while `#fleet-status` names each unavailable remote host row separately.
 

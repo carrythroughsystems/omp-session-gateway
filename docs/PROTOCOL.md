@@ -64,6 +64,7 @@ Queries live metadata for one OMP host without requesting a capability (`parseOm
 | `participants` | `integer >= 0` | Connected collaboration participant count. |
 | `relayConnected` | `boolean` | Relay socket state; `false` never retires local discovery. |
 | `inputRequired` | `boolean` | Attention signal only, with no prompt, options, or answer text. |
+| `inputKind` | `string \| null` (optional) | OMP `>= 19.4.10`: highest priority pending kind (`approval` before `ask` before `dialog`), `null` when idle. Unknown strings and omission leave the kind unknown; other types are malformed. |
 | `busy` | `boolean \| null` (optional) | Optional activity flag on OMP `>= 18.2.9`; `null` or omitted means unknown. |
 | `access` | `"view" \| "control"` | Shared collaboration role; sets `canControl` (`canView` is always `true`). |
 
@@ -231,6 +232,7 @@ Returns the current metadata-only session directory snapshot (`schemas/session-l
       "canView": true,
       "canControl": true,
       "inputRequired": true,
+      "inputKind": "ask",
       "busy": false,
       "ask": {
         "requestId": "opaque-in-memory-request-id",
@@ -242,7 +244,8 @@ Returns the current metadata-only session directory snapshot (`schemas/session-l
 ```
 
 - Optional `busy` (`boolean`) is included when the OMP host reports boolean activity and omitted when activity is unknown.
-- `ask` is required when `inputRequired` is `true` and forbidden when `false`: `requestId` (`^[A-Za-z0-9_-]{16,128}$`, `<= 128` UTF-8 bytes) is opaque routing metadata minted by the gateway, `since` is daemon receipt ISO-8601 time, and optional `preview` (`<= 256` code points) and `optionCount` (`1`–`128`) are omitted for stock OMP hosts because stock OMP snapshots carry boolean `inputRequired` only.
+- Optional `inputKind` (`"approval"`, `"ask"` or `"dialog"`) appears in lists and SSE only when `inputRequired` is `true` and the kind is known. Older gateways omit it.
+- `ask` is required when `inputRequired` is `true` and forbidden when `false`: `requestId` (`^[A-Za-z0-9_-]{16,128}$`, `<= 128` UTF-8 bytes) is opaque routing metadata minted by the gateway, `since` is daemon receipt ISO-8601 time, and optional `preview` (`<= 256` code points) and `optionCount` (`1`–`128`) are omitted for stock OMP hosts because snapshots supply neither. An escalation from `dialog` to `approval` or `ask` renews the identity and timestamp without requiring a `false` sample. De-escalation preserves them.
 - Optional `qualificationPushAlias` (`integer >= 1`, forbidden when `inputRequired` is `false`) is an opaque qualification-log append index for the active `ask`, emitted only when the daemon runs with `--qualification-log-dir`.
 - Responses never contain capabilities, room keys, write tokens, relay secrets, per-host query tokens, readiness tokens, transcripts, answers, tool output, or full filesystem paths.
 - Errors: `400 bad_request` on query parameters; `403 forbidden` on disallowed `Origin` or unauthorized identity.
@@ -512,7 +515,7 @@ For subscriptions without remote fleet sources selected, the encrypted Web Push 
 }
 ```
 
-- `pendingAskCount` is `0`–`1,000` (`MAX_PUSH_PENDING_COUNT`). Presentation fields are built at send time (`<= 256` code points with Private Use Area glyphs stripped) and never persisted: `body` is omitted at `private`, and `preview` falls back to `session` when `ask.preview` is absent.
+- `pendingAskCount` is `0`–`1,000` (`MAX_PUSH_PENDING_COUNT`). Only waiting **Control**-capable approvals, questions and unknown kinds alert and count. A switch to `dialog` sends an exact `clear` for a previous alert. The payload never includes `inputKind`. Presentation fields are built at send time (`<= 256` code points with Private Use Area glyphs stripped) and never persisted: `body` is omitted at `private`, and `preview` falls back to `session` when `ask.preview` is absent.
 - Service-worker notification `data` (`parseNotificationData`) contains `{ version: 2, type: "attention", instanceId, requestId }`.
 - The fallback click route (`parseNotificationRoute`) is `GET /collab/:instanceId?request=:requestId` (**Control**). A valid route serves the `no-store` `/` shell and scrubs to `/` before networking; duplicate, extra, fragment-bearing, or malformed parameters are rejected (`400 bad_request`), and capabilities never enter push payloads, notification data, routes, worker messages, or history.
 - Upgrade compatibility: an older worker's exact `GET /collab/:instanceId?activity=stopped&generation=:generation` route (with optional `&source=:binding`) serves the `no-store` directory shell without a launch intent.
@@ -564,7 +567,7 @@ Source machine feed (`GET /api/v1/notification-feed`):
 { "version": 1, "type": "remove", "instanceId": "metadata-instance-id", "generation": 3 }
 ```
 
-- `requestId` is present iff the session is waiting and **Control**-capable, and `owner` is the 43-character base64url SHA-256 of `"omp-fleet-owner-v1" ‖ 0x00 ‖ coordinatorOrigin ‖ 0x00 ‖ login`.
+- `requestId` is present only for [alertable requests](ATTENTION_SPEC.md#notification-lifecycle). The feed omits `inputKind`; an older source can still include request IDs for other dialogs, which the coordinator cannot distinguish. `owner` is the 43-character base64url SHA-256 of `"omp-fleet-owner-v1" ‖ 0x00 ‖ coordinatorOrigin ‖ 0x00 ‖ login`.
 - Feed compatibility: older sources can still emit `{ version: 1, type: "stop", instanceId, generation }`. The parser accepts this exact shape and the coordinator ignores it without closing the feed or sending a push. Current sources do not emit it.
 
 Fleet push envelopes (`version: 3`, `parseFleetPushMessage`, under 3 KiB JSON, high urgency, 5-minute TTL, no `Topic`):
@@ -575,7 +578,7 @@ Fleet push envelopes (`version: 3`, `parseFleetPushMessage`, under 3 KiB JSON, h
 ```
 
 - `source` is omitted for coordinator-local sessions and otherwise holds the 22-character base64url prefix of the SHA-256 of `"omp-fleet-binding-v1" ‖ 0x00 ‖ sourceId ‖ 0x00 ‖ origin`.
-- `seq.epoch` persists across coordinator restarts (`max(previous + 1, current Unix seconds)`) with one coordinator-wide `seq.n` counter per epoch; `badge.count` (`0`–`8,000`) counts known waiting **Control**-capable requests across selected sources, and `badge.complete` is `false` whenever any selected source is not `"current"`.
+- `seq.epoch` persists across coordinator restarts (`max(previous + 1, current Unix seconds)`) with one coordinator-wide `seq.n` counter per epoch; `badge.count` (`0`–`8,000`) counts known alertable requests across selected sources, and `badge.complete` is `false` whenever any selected source is not `"current"`.
 - `body` is omitted at `private`; otherwise remote alerts format `<configured source label> · <last 6 chars of instanceId>` (checked with `parseFleetPushMessage(payload, remoteLabels)` before sending) and local alerts prefix `fleet.label` before local `session` detail.
 - Fleet notification `data` is `{ version: 3, type: "attention", source?, instanceId, requestId }`, and fallback tap routes append `&source=<binding>` for remote sources; ordering rules are in [Ordering and restart](ATTENTION_SPEC.md#ordering-and-restart).
 - Worker `postMessage` support and mode (`apps/web/src/service-worker.ts`): `{ type: "omp-notification-support-request", version: 2 | 3 }` over a `MessageChannel` replies `{ type: "omp-notification-support-response", version, received? }` (`received` on `version: 3`), and `{ type: "omp-notification-mode", version: 3, fleet: boolean }` replies `omp-notification-mode-set` or `omp-notification-mode-failed`.

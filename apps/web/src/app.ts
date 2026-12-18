@@ -8,6 +8,7 @@ import {
   FLEET_GRANT_RENEW_WITHIN_MS,
   fleetSourceBinding,
   fleetNotificationTag,
+  hasAlertableAsk,
   parseFleetReconcileMessage,
   parseLaunchResponse,
   parseNotificationData,
@@ -194,7 +195,8 @@ interface DashboardSnapshot {
 
 interface ActiveCollabShell extends SessionRef {
   readonly scope: SourceKey | "all";
-  readonly openedRequestId?: string;
+  /** Follows a same-session replacement (an escalation renews the ID); a change otherwise means answered. */
+  openedRequestId?: string;
   readonly mode: LaunchMode;
   presentation: LaunchPresentation;
   readonly connectionChip: HTMLElement;
@@ -323,7 +325,7 @@ function setNotificationControl(state: NotificationControlState): void {
       ? "Notifications are blocked. Enable them in this site's browser settings."
       : state === "unavailable"
         ? "Background push is not available in this browser profile. On iPhone and iPad it needs OMP Sessions added to the Home Screen."
-        : "Alerts work with the app closed for input requests. After revalidation, requests open Control.";
+        : "Get alerts for approvals and questions even when the app is closed. Older hosts may also alert for other dialogs.";
   notificationDisclosure.hidden = state === "enabled";
   if (state !== "enabled" && fleetStatusTimer !== undefined) {
     window.clearTimeout(fleetStatusTimer);
@@ -532,8 +534,8 @@ async function applyFleetWorkerMode(fleet: boolean): Promise<void> {
   fleetWorkerModePending = undefined;
   if (fleet) return;
   // Legacy pushes no longer own a fleet badge. Replace it from this page's local directory.
-  const count = [...sessions.values()].filter(session =>
-    session.sourceKey === localKey && session.inputRequired && session.canControl).length;
+  let count = 0;
+  for (const session of sessions.values()) if (session.sourceKey === localKey && hasAlertableAsk(session)) count++;
   const badgeNavigator = navigator as Navigator & {
     clearAppBadge?: () => Promise<void>;
     setAppBadge?: (count: number) => Promise<void>;
@@ -816,9 +818,10 @@ async function reconcileFleetNotificationSnapshot(probe: boolean, periodic: bool
   const observe = (key: SourceKey, metadata: readonly Metadata[]): void => {
     const source = bindings.get(key);
     fresh.push(source ?? "local");
-    pending.push(...metadata.flatMap(session => session.inputRequired && session.canControl && session.ask !== undefined
-      ? [{ ...(source === undefined ? {} : { source }), instanceId: session.instanceId,
-        generation: session.generation, requestId: session.ask.requestId }] : []));
+    for (const session of metadata) {
+      if (hasAlertableAsk(session)) pending.push({ ...(source === undefined ? {} : { source }), instanceId: session.instanceId,
+        generation: session.generation, requestId: session.ask.requestId });
+    }
   };
   await Promise.all([
     (async () => {
@@ -1423,6 +1426,23 @@ function spokenTitle(session: SessionMetadata): string {
   return spokenText(sessionTitle(session)) || spokenText(session.cwdLabel ?? "") || "OMP session";
 }
 
+function inputLabel(session: SessionMetadata): string | undefined {
+  switch (session.inputKind) {
+    case "approval": return "Approval";
+    case "ask": return "Question";
+    case "dialog": return "Other dialog";
+  }
+}
+
+function requestTitle(session: SessionMetadata): string {
+  const kind = inputLabel(session);
+  return kind === undefined ? spokenTitle(session) : `${kind} · ${spokenTitle(session)}`;
+}
+
+function requestTone(session: SessionMetadata): TrayPanel["tone"] {
+  return session.inputRequired && session.inputKind !== "dialog" ? "attention" : "neutral";
+}
+
 function activityState(session: SessionMetadata): SessionTileState {
   return session.busy === true ? "working" : session.busy === false ? "idle" : "unknown";
 }
@@ -1866,11 +1886,11 @@ function freshnessFacts(session: SessionMetadata): Fact[] {
   return availability.current ? [] : [["session-freshness", availability.failed ? availability.copy : "Updating…"]];
 }
 
-function createSessionSummary(session: SessionMetadata): HTMLElement {
-  return createRowMeta([
-    contextFacts(session),
-    sourceFresh(session.sourceKey) ? [["working-model", session.model === undefined ? undefined : modelSlug(session.model)]] : freshnessFacts(session),
-  ]) ?? createTextElement("span", "row-meta", "Live OMP session");
+function requestMeta(session: SessionMetadata, surface: "row" | "hero" | "tray" = "row"): HTMLElement | undefined {
+  const facts: Fact[] = [];
+  if (surface !== "tray" && session.inputKind !== undefined) facts.push(["input-kind", inputLabel(session)]);
+  if (surface !== "row" && sourceFresh(session.sourceKey) && session.model !== undefined) facts.push(["working-model", modelSlug(session.model)]);
+  return createRowMeta([contextFacts(session), facts, freshnessFacts(session)]);
 }
 
 async function closeHeldAskNotification(held: HeldAsk): Promise<void> {
@@ -2072,12 +2092,12 @@ function createWaitingRow(session: SessionMetadata): HTMLButtonElement {
   }
   button.setAttribute(
     "aria-label",
-    session.canControl ? `Open request in ${spokenTitle(session)}` : `View ${spokenTitle(session)}`,
+    session.canControl ? `Open request in ${requestTitle(session)}` : `View ${requestTitle(session)}`,
   );
   const copy = document.createElement("span");
   copy.className = "row-copy";
   copy.append(createTitleElement("span", "row-title", session));
-  const meta = createRowMeta([contextFacts(session), freshnessFacts(session)]);
+  const meta = requestMeta(session);
   if (meta !== undefined) copy.append(meta);
   button.append(
     createSessionTile(session, "waiting"),
@@ -2107,11 +2127,11 @@ function createHeldRow(session: SessionMetadata): HTMLElement {
     open.dataset.busy = "true";
     open.setAttribute("aria-busy", "true");
   }
-  open.setAttribute("aria-label", `Open held request in ${spokenTitle(session)}`);
+  open.setAttribute("aria-label", `Open held request in ${requestTitle(session)}`);
   const copy = document.createElement("span");
   copy.className = "row-copy";
   copy.append(createTitleElement("span", "row-title", session));
-  const meta = createRowMeta([contextFacts(session), freshnessFacts(session)]);
+  const meta = requestMeta(session);
   if (meta !== undefined) copy.append(meta);
   open.append(
     createSessionTile(session, "held"),
@@ -2167,7 +2187,7 @@ function renderAllClear(
       "p",
       "all-clear-copy",
       complete
-        ? `Nothing needs you.${alertsLive ? " Alerts are on for input requests." : ""}`
+        ? `Nothing needs you.${alertsLive ? " Alerts are on for approvals and questions." : ""}`
         : uncovered.length > 0 ? `Known work only. Alerts unavailable for ${uncovered.join(", ")}.` : coverage.copy,
     ),
   );
@@ -2238,7 +2258,7 @@ function renderWaitingQueue(
     identity.className = "hero-identity";
     const heading = document.createElement("div");
     heading.className = "row-copy";
-    heading.append(createTitleElement("h2", "", hero), createSessionSummary(hero));
+    heading.append(createTitleElement("h2", "", hero), requestMeta(hero, "hero") ?? createTextElement("span", "row-meta", "Live OMP session"));
     identity.append(createSessionTile(hero, "waiting"), heading);
     article.append(identity, askPreview);
 
@@ -2288,7 +2308,7 @@ function renderWaitingQueue(
       }
       if (creation.isActive) cancelLaunch();
       creation.cancel("competing");
-      tray.open({ id: "options", title: "This request", tone: "attention", body: choices });
+      tray.open({ id: "options", title: inputLabel(current) ?? "This request", tone: requestTone(current), body: choices });
     });
     article.append(options);
     list.append(article);
@@ -2994,6 +3014,14 @@ function reconcileActiveCollabShell(): void {
   if (shell?.triageBar.dataset.kind === "hold" && !hasPendingCollabRequest(shell)) {
     hideTriageBar(shell);
   }
+  if (shell?.presentation === "request-tray" && tray.id === "request" && tray.heading !== undefined) {
+    const session = sessions.get(sessionKey(shell));
+    if (session?.generation === shell.generation) {
+      const title = requestTitle(session);
+      if (tray.heading.textContent !== title) tray.heading.textContent = title;
+      trayHost.dataset.tone = requestTone(session);
+    }
+  }
   if (
     shell === undefined ||
     shell.answerShown ||
@@ -3026,29 +3054,39 @@ function reconcileActiveCollabShell(): void {
     return;
   }
   if (shell.openedRequestId === undefined) return;
+  // An approval or question can take the opened picker's place with a new request ID while the
+  // same session keeps waiting and the client still shows a request nobody answered. That is not
+  // an answer: follow the replacement. After an answer, a new ID is the next request.
+  if (current.inputRequired && current.ask !== undefined && shell.latestEmbedState?.requestPending === true) {
+    shell.openedRequestId = current.ask.requestId;
+    return;
+  }
 
   shell.answerShown = true;
   const waiting = orderedWaitingSessions(shell.scope);
-  const next = waiting.find(session => session.canControl && sourceFresh(session.sourceKey));
-  if (waiting.length > 0 && next !== undefined) {
+  let remaining = 0;
+  let next: SessionMetadata | undefined;
+  for (const session of waiting) {
+    if (!hasAlertableAsk(session)) continue;
+    remaining++;
+    if (next === undefined && sourceFresh(session.sourceKey)) next = session;
+  }
+  if (next !== undefined) {
     const copy =
-      waiting.length === 1
+      remaining === 1
         ? "✓ Answered — 1 more needs you"
-        : `✓ Answered — ${waiting.length} more need you`;
+        : `✓ Answered — ${remaining} more need you`;
     showTriageBar(shell, "next", copy, "Next ask →", () =>
       void launch(next, "control", undefined, next.ask?.requestId, shell.scope),
     );
     return;
   }
-  const working = orderedWorkingSessions(shell.scope).length;
-  showTriageBar(
-    shell,
-    "clear",
-    scopeComplete(shell.scope) ? `✓ Answered — all clear · ${working} live`
-      : scopeCoverage(shell.scope).failed ? "Answered — some hosts are unavailable" : "Answered — checking other hosts",
-    "Sessions",
-    returnToDirectory,
-  );
+  const copy = !scopeComplete(shell.scope)
+    ? scopeCoverage(shell.scope).failed ? "Answered — some hosts are unavailable" : "Answered — checking other hosts"
+    : waiting.length > 0
+      ? "✓ Answered — see remaining requests in Sessions"
+      : `✓ Answered — all clear · ${orderedWorkingSessions(shell.scope).length} live`;
+  showTriageBar(shell, "clear", copy, "Sessions", returnToDirectory);
 }
 
 let collabStylesheetLoad: Promise<HTMLLinkElement> | undefined;
@@ -3288,7 +3326,7 @@ function enterCollabClient(
       });
       expand.addEventListener("click", promote);
       tray.replace({
-        id: "request", title: spokenTitle(session), tone: "attention", body: shell,
+        id: "request", title: requestTitle(session), leadingLabel: `Close ${spokenTitle(session)}`, tone: requestTone(session), body: shell,
         icon: createSessionTile(session), actions: [connection, expand], layout: "expanded",
       });
       tray.heading?.addEventListener("click", promote);
@@ -3422,8 +3460,11 @@ async function launch(
     preview.className = "request-preview";
     const requestStatus = createTextElement("p", "request-status", "Connecting…");
     requestStatus.setAttribute("role", "status");
-    preview.append(createSessionSummary(session), createTextElement("p", "ask-preview", session.ask?.preview ?? "Waiting for your input"), requestStatus);
-    tray.open({ id: "request", title: spokenTitle(session), tone: "attention", body: preview, icon: createSessionTile(session) }, {
+    const meta = requestMeta(session, "tray");
+    if (meta !== undefined) preview.append(meta);
+    preview.append(createTextElement("p", "ask-preview", session.ask?.preview ?? "Waiting for your input"), requestStatus);
+    tray.open({ id: "request", title: requestTitle(session), leadingLabel: `Close ${spokenTitle(session)}`,
+      tone: requestTone(session), body: preview, icon: createSessionTile(session) }, {
       onClose: () => { void restoreDirectory(undefined, session); },
     });
   }
@@ -3911,8 +3952,7 @@ async function resolvePendingNotificationRoute(): Promise<void> {
     if (
       pending !== undefined &&
       session?.ask?.requestId === pending.requestId &&
-      session.inputRequired &&
-      session.canControl
+      hasAlertableAsk(session)
     ) {
       if (shown && shell.mode === "control") return;
       if (shell !== undefined) showTriageBar(shell, "sending", "Opening control…");

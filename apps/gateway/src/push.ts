@@ -12,6 +12,7 @@ import {
   type SessionEvent,
   type SessionMetadata,
   type FleetPushMessage,
+  hasAlertableAsk,
   parseFleetPushMessage,
   parseJsonFrame,
   parsePushSubscriptionRequest,
@@ -421,7 +422,7 @@ export class PushService {
     });
     if (stored === undefined) throw new Error("push subscription could not be saved");
     for (const session of this.#registry.snapshot().sessions) {
-      if (session.inputRequired && session.canControl && session.ask !== undefined) {
+      if (hasAlertableAsk(session)) {
         this.#queueAttention(session, [stored]);
       }
     }
@@ -478,7 +479,7 @@ export class PushService {
         this.#attention.set(session.instanceId, {
           generation: session.generation,
           ...(session.ask === undefined ? {} : { requestId: session.ask.requestId }),
-          active: session.inputRequired && session.canControl && session.ask !== undefined,
+          active: hasAlertableAsk(session),
         });
       }
       return;
@@ -496,7 +497,7 @@ export class PushService {
 
     const { session } = event;
     const previous = this.#attention.get(session.instanceId);
-    const active = session.inputRequired && session.canControl && session.ask !== undefined;
+    const active = hasAlertableAsk(session);
     if (
       previous?.active &&
       previous.requestId !== undefined &&
@@ -514,9 +515,9 @@ export class PushService {
   }
 
   #pendingAskCount(): number {
-    return this.#registry.snapshot().sessions.filter(
-      session => session.inputRequired && session.canControl && session.ask !== undefined,
-    ).length;
+    let count = 0;
+    for (const session of this.#registry.snapshot().sessions) if (hasAlertableAsk(session)) count++;
+    return count;
   }
 
   #queueAttention(

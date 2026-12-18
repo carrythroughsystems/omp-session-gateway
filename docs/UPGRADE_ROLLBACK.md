@@ -35,6 +35,8 @@ bun apps/gateway/src/cli.js doctor
 
 Confirm `status` reports `"ready": true` and `"diverged": false`, and `doctor` exits `0`. For the full list of configuration keys and state files that `install` preserves, see [Updates and rollback](OPERATIONS.md#10-updates-and-rollback). The installer updates `installation/current.json` only after authenticated loopback readiness passes; if startup or readiness fails, it restores the prior `config.json`, service definition, and verified runtime automatically.
 
+With fleet targets, upgrade the gateway that serves your dashboard first, reload any dashboard page left open, then upgrade the targets. A dashboard parses session lists exactly, so one from an older release cannot read a list from a newer gateway (v0.15.0 adds `inputKind`); rolling back only the serving gateway reverses that pairing until the targets roll back too.
+
 ## Roll back to a retained predecessor
 
 Run `rollback` when you need to switch the active user service back to a retained runtime without re-extracting an archive. From an extracted release directory, run:

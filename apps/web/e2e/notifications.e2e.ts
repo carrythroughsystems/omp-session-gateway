@@ -149,6 +149,7 @@ test("changed, gone, and unavailable request routes remain in the directory with
       [{ ...current, generation: 2, ask: { ...current.ask!, requestId: "replacement-request-0001" } }],
       [],
       [{ ...current, canControl: false }],
+      [{ ...current, inputKind: "dialog" as const }],
     ]) {
       fixture.setSnapshot(sessions, ++revision);
       await page.goto(`${fixture.origin}/collab/${current.instanceId}?request=${requestId}`);
@@ -245,6 +246,37 @@ async function notificationState(page: Page): Promise<NotificationTestState> {
     return structuredClone(testGlobal.__ompNotificationTest);
   });
 }
+
+test("kind changes keep dialogs in the queue and bind holds to the exact request", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const dialog = session("dialog-card-0001", { inputRequired: true, inputKind: "dialog" });
+  const question = session("question-card-0002", { inputRequired: true, inputKind: "ask" });
+  const fixture = await startDashboardFixture([dialog, question]);
+  try {
+    await page.goto(fixture.origin);
+    await expect(page.locator(".queue-hero .input-kind")).toHaveText("Other dialog");
+    await expect(page.locator(".queue-row .input-kind")).toHaveText("Question");
+    await expect(page.locator(".queue-row")).toHaveAccessibleName(/Question/);
+    await page.locator(".hero-options").click();
+    await expect(page.getByRole("dialog", { name: "Other dialog" })).toHaveAttribute("data-tone", "neutral");
+    await page.locator(".hero-hold").click();
+    await expect(page.locator(".held-open")).toHaveAccessibleName(/Other dialog/);
+    await expect(page.locator(".held-open .input-kind")).toHaveText("Other dialog");
+    expect(await page.locator(".held-open .input-kind").evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const approval = { ...dialog, inputKind: "approval" as const, ask: { ...dialog.ask!, requestId: "approval-card-request-01" } };
+    fixture.upsert(approval);
+    await expect(page.locator(".queue-hero .input-kind")).toHaveText("Approval");
+    await expect(page.locator(".held-open")).toHaveCount(0);
+    await page.locator(".hero-options").click();
+    await page.locator(".hero-hold").click();
+    await expect(page.locator(".held-open .input-kind")).toHaveText("Approval");
+    fixture.upsert({ ...approval, inputKind: "dialog" });
+    await expect(page.locator(".held-open .input-kind")).toHaveText("Other dialog");
+    await expect(page.locator("#directory-count")).toHaveText("2 waiting · 1 held");
+    expect(fixture.launchRequests).toEqual([]);
+  } finally { await fixture.stop(); }
+});
 
 test("attention cards and explicit background alert settings stay metadata-only", async ({ page }) => {
   const controlAttention = session("attention-control-0001", { inputRequired: true });

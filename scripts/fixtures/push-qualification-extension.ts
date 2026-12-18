@@ -1,11 +1,13 @@
 import { readFile, rename, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-/** Structural subset of the documented OMP 18.3.0 extension API; no private OMP imports. */
+/** Structural subset of the documented interactive OMP extension API; no private OMP imports. */
 interface Context {
   readonly hasUI: boolean;
   readonly sessionManager: { getSessionId(): string };
-  readonly ui: { select(title: string, choices: string[], options: { signal: AbortSignal }): Promise<string | undefined> };
+  readonly ui: {
+    askDialog(questions: { id: string; question: string; options: { label: string }[] }[], options: { signal: AbortSignal }): Promise<unknown>;
+  };
   isIdle(): boolean;
   shutdown(): void;
   newSession(): Promise<{ cancelled: boolean }>;
@@ -96,7 +98,11 @@ export default function pushQualificationExtension(api: ExtensionApi): void {
               }
               const controller = new AbortController();
               ask = controller;
-              void context.ui.select(PUSH_FIXTURE_ASK_TITLE, [PUSH_FIXTURE_ASK_BODY], { signal: controller.signal })
+              // OMP mirrors a plain select as a silent dialog. A single-choice question keeps
+              // the same answer button in Control while exercising the real ask alert path.
+              void context.ui.askDialog([{
+                id: "qualification", question: PUSH_FIXTURE_ASK_TITLE, options: [{ label: PUSH_FIXTURE_ASK_BODY }],
+              }], { signal: controller.signal })
                 .then(() => { if (ask === controller) ask = undefined; }, () => { running = false; });
               break;
             }

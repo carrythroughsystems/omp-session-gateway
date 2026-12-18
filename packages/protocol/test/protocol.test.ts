@@ -88,6 +88,38 @@ function metadata(overrides: Record<string, unknown> = {}): Record<string, unkno
 }
 
 describe("strict protocol validation", () => {
+  test("keeps only known pending input kinds from OMP through the list and event stream", () => {
+    const ask = { requestId: "synthetic-request-0001", since: "2026-07-19T00:00:01.000Z" };
+    for (const inputKind of ["approval", "ask", "dialog", null, undefined, "FUTURE_KIND_CANARY"] as const) {
+      const host = hostSnapshot({ inputRequired: true, inputKind });
+      expect(snapshotSchema(host)).toBe(true);
+      const snapshot = parseOmpHostSnapshot(host);
+      const { metadata: projected } = sessionMetadataFromObserved(observedSessionFromSnapshot(snapshot), ask.since);
+      const session = { ...projected, ask };
+      const parsed = parseSessionListResponse({ revision: 1, sessions: [session] }).sessions[0]!;
+      const known = inputKind != null && inputKind !== "FUTURE_KIND_CANARY";
+      expect(parsed.inputRequired).toBe(true);
+      expect(Object.hasOwn(parsed, "inputKind")).toBe(known);
+      expect(parsed.inputKind).toBe(known ? inputKind : undefined);
+      expect(parseSessionEvent({ type: "session_upsert", revision: 1, session })).toEqual({
+        type: "session_upsert", revision: 1, session: parsed,
+      });
+    }
+    const idle = observedSessionFromSnapshot(parseOmpHostSnapshot(hostSnapshot({ inputKind: "approval" })));
+    expect(sessionMetadataFromObserved(idle, ask.since).metadata).not.toHaveProperty("inputKind");
+    for (const inputKind of [false, 0, [], {}]) {
+      const host = hostSnapshot({ inputKind });
+      expect(snapshotSchema(host)).toBe(false);
+      expect(() => parseOmpHostSnapshot(host)).toThrow(ProtocolValidationError);
+    }
+    for (const inputKind of [null, undefined, "future", 1, false]) {
+      const session = metadata({ inputRequired: true, ask, inputKind });
+      expect(() => parseSessionListResponse({ revision: 1, sessions: [session] })).toThrow(ProtocolValidationError);
+    }
+    expect(() => parseSessionEvent({ type: "session_upsert", revision: 1, session: metadata({ inputKind: "ask" }) }))
+      .toThrow(ProtocolValidationError);
+  });
+
   test("projects known activity and rejects non-boolean browser activity without changing legacy unknown", () => {
     for (const busy of [true, false, undefined, null]) {
       const observed = observedSessionFromSnapshot(parseOmpHostSnapshot(hostSnapshot({ busy })));

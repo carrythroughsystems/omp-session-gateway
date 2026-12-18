@@ -253,6 +253,25 @@ describe("fleet coordinator", () => {
     expect(statSync(path).ino).not.toBe(before.ino);
   });
 
+  test("local dialogs neither alert nor inflate a remote badge, including after an approval clears", async () => {
+    const f = await fixture();
+    const device = await f.device();
+    const sample = async (inputKind: "dialog" | "approval") => {
+      f.registry.reconcile({ observed: [{ ...observed(true), inputKind }], retained: new Set() });
+      await settled(f.coordinator);
+    };
+    await sample("dialog");
+    await f.grant(alice, sourceA.id, [{ instanceId, generation: 1, requestId }]);
+    await f.coordinator.select(alice, device, [sourceA.id]);
+    await settled(f.coordinator);
+    await sample("approval");
+    const approval = f.registry.snapshot().sessions[0]!.ask!.requestId;
+    await sample("dialog");
+    expect(f.transport.calls.map(({ message }) => [message.type, message.requestId, message.badge.count])).toEqual([
+      ["attention", requestId, 1], ["attention", approval, 2], ["clear", approval, 1],
+    ]);
+  });
+
   test("same instance on two sources has independent tags, asks, counts; selections are owner/device scoped", async () => {
     const f = await fixture();
     const a1 = await f.device(alice, "a1"), a2 = await f.device(alice, "a2"), b1 = await f.device(bob, "b1");

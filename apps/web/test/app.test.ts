@@ -5340,6 +5340,7 @@ describe("fleet background notifications", () => {
           permission: "granted", existingSubscription: true, workerV3: true, clientConfig: fleetPageConfig,
           initialSessions: [session("residual-badge-home-1", { inputRequired: localCount > 0 }),
             session("residual-badge-home-2", { inputRequired: localCount > 0 }),
+            session("residual-badge-dialog", { inputRequired: true, inputKind: "dialog" }),
             session("residual-badge-view-only", { inputRequired: true, canControl: false })],
           remoteSessions: [current], fleetResponse: api.respond, suffix: `residual-badge-${reset}-${localCount}`,
         });
@@ -6012,12 +6013,13 @@ describe("fleet background notifications", () => {
   });
 
   test("foreground reconcile captures the worker receipt before starting the snapshots it posts", async () => {
-    const current = session("fleet-reconcile-snapshot", { inputRequired: true });
+    const current = session("fleet-reconcile-snapshot", { inputRequired: true, inputKind: "ask" });
+    const dialog = session("fleet-silent-dialog", { inputRequired: true, inputKind: "dialog" });
     const api = notificationApi([{ sourceId: "remote", state: "current", selected: true, grantId: fleetGrantId, expiresAt: fleetExpiry() }]);
     const trace: string[] = [];
     const harness = await bootApp({
       permission: "granted", existingSubscription: true, workerV3: true, clientConfig: fleetPageConfig,
-      initialSessions: [current], remoteSessions: [current], fleetResponse: api.respond, notificationTrace: trace,
+      initialSessions: [current, dialog], remoteSessions: [current, dialog], fleetResponse: api.respond, notificationTrace: trace,
       suffix: "fleet-foreground-receipt-first",
     });
     await settleUntil(() => harness.workerMessages.some(message => typeof message === "object" && message !== null &&

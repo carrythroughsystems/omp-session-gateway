@@ -201,9 +201,11 @@ export class SessionRegistry {
       existing.immutableIdentity === projected.immutableIdentity;
     let metadata = projected.metadata;
     if (metadata.inputRequired) {
-      // One attention request keeps one identity for as long as the host keeps asking, so a
-      // notification the operator already dismissed is not re-raised by the next poll.
-      const preservedAsk = continues && existing.metadata.inputRequired ? existing.metadata.ask : undefined;
+      // An approval, a question or an unreported kind can take a picker's place without a false
+      // sample between them. That is a new alertable request: never let the picker's hold or
+      // launch target it, and never let a clear sent for an earlier alert match it.
+      const escalated = existing?.metadata.inputKind === "dialog" && metadata.inputKind !== "dialog";
+      const preservedAsk = continues && !escalated ? existing.metadata.ask : undefined;
       const requestId = preservedAsk?.requestId ?? this.#requestIdFactory();
       if (!REQUEST_ID_PATTERN.test(requestId)) throw new Error("invalid attention request ID");
       metadata = { ...metadata, ask: preservedAsk ?? { requestId, since: receivedAt } };
@@ -243,6 +245,7 @@ export class SessionRegistry {
       left.canView === right.canView &&
       left.canControl === right.canControl &&
       left.inputRequired === right.inputRequired &&
+      left.inputKind === right.inputKind &&
       left.busy === right.busy &&
       left.ask?.requestId === right.ask?.requestId
     );

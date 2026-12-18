@@ -684,6 +684,7 @@ main {
 /* Identifiers give way first; the state word and uptime stay whole, and the host keeps whole
    up to half the line so the project truncates before the host does. */
 .fact.session-activity,
+.fact.input-kind,
 .fact.row-time {
   flex-shrink: 0;
 }
@@ -708,7 +709,8 @@ main {
   letter-spacing: -0.01em;
 }
 
-.session-activity {
+.session-activity,
+.input-kind {
   color: var(--ink-2);
 }
 
@@ -2031,6 +2033,14 @@ body > .gateway-shell:not([data-triage-visible="true"]) .sh-composer-ask-embedde
 @media (max-width: 26rem) {
   main {
     width: min(100% - 1.5rem, 35rem);
+  }
+  /* Leave room for the kind next to Requeue, even with a multi-day wait. */
+  .held-open:has(.input-kind) {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 0;
+  }
+  .held-open:has(.input-kind) .row-time {
+    grid-column: 2;
   }
 }
 
