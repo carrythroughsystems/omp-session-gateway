@@ -95,12 +95,15 @@ export class TestingBotApi {
     if (response === undefined) throw new Error("TestingBot device catalog is unavailable");
     const listing = parseRetainedVendorJson(await boundedVendorText(response, "TestingBot"));
     if (!Array.isArray(listing)) throw new Error("TestingBot returned an invalid device catalog");
-    return listing.map(entry => {
+    const devices: CloudDevice[] = [];
+    for (const entry of listing) {
       if (!isRecord(entry) || typeof entry.name !== "string" || entry.name.length < 1 || entry.name.length > 100 ||
-        !["iOS", "Android"].includes(String(entry.platform_name)) || typeof entry.version !== "string" ||
-        !/^[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}$/u.test(entry.version)) throw new Error("TestingBot returned an invalid device catalog");
-      return { name: entry.name, platform: entry.platform_name as string, version: entry.version };
-    });
+        typeof entry.platform_name !== "string" || typeof entry.version !== "string") throw new Error("TestingBot returned an invalid device catalog");
+      // Another platform or a pre-release OS is listed but never a reviewed target; skip, never parse it.
+      if (!["iOS", "Android"].includes(entry.platform_name) || !/^[0-9]{1,4}(?:\.[0-9]{1,4}){0,3}$/u.test(entry.version)) continue;
+      devices.push({ name: entry.name, platform: entry.platform_name, version: entry.version });
+    }
+    return devices;
   }
 
   /**
