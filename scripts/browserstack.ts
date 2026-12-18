@@ -424,7 +424,9 @@ export class BrowserStackApi {
     for (const entry of listing) {
       if (!isRecord(entry)) throw new Error("BrowserStack returned an invalid catalog entry");
       if (entry.real_mobile !== true) continue;
-      if (typeof entry.device !== "string" || typeof entry.os !== "string" || typeof entry.os_version !== "string" || !VERSION.test(entry.os_version)) throw new Error("BrowserStack returned an invalid real-device catalog entry");
+      if (typeof entry.device !== "string" || typeof entry.os !== "string" || typeof entry.os_version !== "string") throw new Error("BrowserStack returned an invalid real-device catalog entry");
+      // A pre-release OS such as "18 Beta" is listed for some device but is never a reviewed target.
+      if (!VERSION.test(entry.os_version)) continue;
       const device = { name: entry.device, platform: entry.os, version: entry.os_version };
       const model = browserStackModel(target, device);
       if (model !== undefined && entry.browser === model.browser) devices.push(device);

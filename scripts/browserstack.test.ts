@@ -285,6 +285,16 @@ describe("BrowserStack fixed policy inputs", () => {
     body = { ...body, automate_plan: "Automate Mobile", parallel_sessions_max_allowed: 1 };
     await expect(api.plan(Date.parse("2026-10-20T00:00:00Z"))).rejects.toThrow("entitlement");
   });
+  test("a pre-release catalog entry is skipped, while a malformed one still refuses the catalog", async () => {
+    const ipad = { real_mobile: true, device: "iPad 10th", os: "ios", os_version: "27.0", browser: "ipad" };
+    let body: unknown[] = [{ real_mobile: true, device: "Google Pixel 9", os: "android", os_version: "18 Beta", browser: "android" }, ipad];
+    const mock = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async () => Response.json(body), { preconnect: () => {} }));
+    restore = () => mock.mockRestore();
+    const api = new BrowserStackApi(credentials);
+    expect(await api.devices("ipad")).toEqual([{ name: "iPad 10th", platform: "ios", version: "27.0" }]);
+    body = [{ ...ipad, os_version: 27 }];
+    await expect(api.devices("ipad")).rejects.toThrow("invalid real-device catalog entry");
+  });
   test("the residue sweep counts the account's running and queued sessions and refuses unknown shapes", async () => {
     let body: Record<string, unknown> = { automate_plan: "Automate Mobile", parallel_sessions_running: 1, queued_sessions: 2 };
     const mock = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async () => Response.json(body), { preconnect: () => {} }));

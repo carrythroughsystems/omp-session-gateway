@@ -313,14 +313,26 @@ describe("TestingBot catalog refusal", () => {
   let restore: (() => void) | undefined;
   afterEach(() => { restore?.(); });
   test.each([
-    [401, {}], [404, []], [200, {}], [200, [{ name: "Galaxy S26", platform_name: "Android", version: "16-secret" }]],
-    [200, [{ name: "Galaxy S26", version: "16.0" }]],
+    [401, {}], [404, []], [200, {}], [200, [{ name: "Galaxy S26", version: "16.0" }]],
+    [200, [{ name: "Galaxy S26", platform_name: "Android", version: 16 }]],
   ] as const)("HTTP %s malformed or unauthenticated response is diagnostic", async (status, body) => {
     const mock = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async () => Response.json(body, { status }), { preconnect: () => {} }));
     restore = () => { mock.mockRestore(); };
     const error = await new TestingBotApi({ key: "synthetic-key", secret: "synthetic-secret" }).devices("available").catch((error: unknown) => error);
     expect(error).toBeInstanceOf(Error);
     expect(deviceCloudHolds(error)).toBeUndefined();
+  });
+  test("pre-release and other-platform entries are skipped, not a refused catalog", async () => {
+    const body = [
+      { name: "Pixel 9", platform_name: "Android", version: "18 Beta" },
+      { name: "Galaxy S26", platform_name: "Android", version: "16-secret" },
+      { name: "Mate 70", platform_name: "HarmonyOS", version: "5.0" },
+      { name: "Galaxy S26", platform_name: "Android", version: "16.0" },
+    ];
+    const mock = spyOn(globalThis, "fetch").mockImplementation(Object.assign(async () => Response.json(body), { preconnect: () => {} }));
+    restore = () => { mock.mockRestore(); };
+    expect(await new TestingBotApi({ key: "synthetic-key", secret: "synthetic-secret" }).devices("all"))
+      .toEqual([{ name: "Galaxy S26", platform: "Android", version: "16.0" }]);
   });
 });
 

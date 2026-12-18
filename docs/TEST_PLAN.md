@@ -1005,7 +1005,8 @@ real run exercises.
 The device-cloud lane (`scripts/device-cloud-qualification.test.ts`) runs against a fake runtime:
 
 - catalog/free admission uses identical explicit model and OS floors, refuses malformed catalogs,
-  obsolete iPads and unproved A55 hardware, and a free-empty snapshot is a zero-write hold;
+  obsolete iPads and unproved A55 hardware, skips pre-release OS entries such as `18 Beta` and
+  other platforms instead of refusing the catalog, and a free-empty snapshot is a zero-write hold;
 - injected allocation time proves busy-to-free recovery, admission races and exactly ten minutes'
   exhaustion; authentication, transport and malformed inventory never become holds;
 - an iPhone-only partial attempt is ended, audited and released before an iPad hold propagates;
