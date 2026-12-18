@@ -52,6 +52,25 @@ describe("tool result image safety", () => {
 });
 
 describe("tool renderers across supported OMP releases", () => {
+  test("summarizes colon and archived edit operations without counting raw body rows", () => {
+    const colon = render({ name: "edit", args: { input: [
+      '@@:open "main\\u0020file.ts"', "@@:find", "*** Edit File: ghost.ts", "\\@@:open escaped.ts", " @@:repn",
+      "@@:rep", "new text", "@@:open b.ts", "@@:find", "name", "@@:repn", "alias",
+      "@@:open b.ts", "@@:find", "line", "@@:before", "*** Insert After", "@@:find", "line two", "@@:after",
+    ].join("\n") } });
+    expect(colon).toContain('class="tv-path">main file.ts</span>');
+    expect(colon).toContain("+1 more");
+    expect(colon).toContain("4 ops");
+
+    const archived = render({ name: "edit", args: { input: [
+      "*** Edit File: a.ts", "*** Find", "[not-a-file]", "*** Insert After", "insert ordinary text",
+      "*** Edit File: b.ts", "*** Find", " *** Edit File: not-a-file", "*** Replace", "+*** ReplaceN",
+    ].join("\n") } });
+    expect(archived).toContain('class="tv-path">a.ts</span>');
+    expect(archived).toContain("+1 more");
+    expect(archived).toContain("2 ops");
+  });
+
   test("renders GitLab merge request checkouts and pipeline job failures as cards", () => {
     const repo = "group/project";
     const mr = "https://gitlab.example/group/project/-/merge_requests/42";

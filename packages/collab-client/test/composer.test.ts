@@ -59,6 +59,24 @@ describe("upstream composer field contract", () => {
     }
   });
 
+  test("marks the host's preselected radio answer but not the action rows", async () => {
+    const props = composerProps({
+      reqId: 8, kind: "select", title: "Pick one", selectionMarker: "radio",
+      options: ["A", "B", "Other"], initialIndex: 1, markableCount: 2,
+    });
+    for (const embedded of [false, true]) {
+      const { container } = await mount(createElement(Composer, { ...props, embedded }));
+      const [a, b, other] = queryAll(container, "sh-ask-option");
+      expect(a!.getAttribute("aria-pressed")).toBe("false");
+      expect(b!.getAttribute("aria-pressed")).toBe("true");
+      expect(query(other!, "sh-ask-option-marker")).toBeNull();
+      expect(textOf(other!)).toContain("Other");
+      if (embedded) expect(query(b!, "sh-ask-option-marker-dot")).not.toBeNull();
+      else expect(textOf(query(b!, "sh-ask-option-marker")!)).toBe("◉");
+      await unmountAll();
+    }
+  });
+
   test("renders a submit field for custom Ask responses", () => {
     const html = renderToStaticMarkup(createElement(Composer, composerProps({
       reqId: 2, kind: "editor", title: "Other", prefill: "draft",

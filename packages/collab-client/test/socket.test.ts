@@ -544,6 +544,31 @@ describe("CollabSocket browser lifecycle recovery", () => {
     client.close();
   });
 
+  test("reports the method that compacted and never reuses a previous pass's marker", () => {
+    const client = new GuestClient(TEST_LINK, "test guest");
+    client.applyFrameForTest(TEST_WELCOME);
+    client.applyFrameForTest({ t: "event", event: { type: "auto_compaction_start", action: "context-full", reason: "idle" } });
+    client.applyFrameForTest({
+      t: "entry",
+      entry: {
+        type: "custom_message", id: "marker", parentId: null, timestamp: TEST_HEADER.timestamp,
+        customType: "idle-compaction-marker", content: "Old label", display: true,
+        details: { method: "soft", tokensBefore: 90, trigger: "cold-resume" },
+      },
+    });
+    const end = { type: "auto_compaction_end", action: "context-full", aborted: false, willRetry: false } as const;
+    client.applyFrameForTest({ t: "event", event: end });
+    client.applyFrameForTest({ t: "event", event: { type: "auto_compaction_start", action: "context-full", reason: "threshold" } });
+    client.applyFrameForTest({ t: "event", event: { ...end, skipped: true } });
+    expect(client.getSnapshot().notices).toMatchObject([
+      { compaction: "running", message: "📦 Compacting (idle)" },
+      { compaction: "ended", level: "info", message: "🪶 Soft compacted ❄️" },
+      { compaction: "running", message: "📦 Compacting (threshold)" },
+      { compaction: "ended", level: "info", message: "📦 Compaction skipped" },
+    ]);
+    client.close();
+  });
+
   test("expires the upstream rejoin budget only outside its rolling window", () => {
     const history: number[] = [];
     expect(MAX_AUTO_REJOINS).toBe(3);

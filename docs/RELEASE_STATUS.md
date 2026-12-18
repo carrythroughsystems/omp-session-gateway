@@ -1,15 +1,31 @@
 # Release status
 
-## Engineering update — OMP v19.4.9 (not a release)
+## Engineering update — OMP v19.8.2 (not a release)
 
-The host baseline advances to stock OMP v19.4.9
-(`67e3ac158b31c811b126d7e0e201ce62c60001b7`, tree
-`2f18c79ed3e3985410c01b1e45ffd4fcccab3507`); the embedded browser client stays on
-v19.4.6 source. The registry and relay contracts and the v18.1.20 minimum host are
-unchanged. PR #21460 (merge `86d4a8e3b1`) adds optional transcript-rewrite fields
-that the gateway does not read. This update records no canary run, candidate,
-qualification, signed publication, or installed-byte smoke. Published v0.14.0 and
-its evidence below are unchanged.
+The engineering host and embedded browser client advance to stock OMP `v19.8.2`
+(`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree
+`2b236c570bc1c391e33288646f71a39cc446f629`). Registry v1, discovery paths and
+query endpoints, `collab.autoStart`, `COLLAB_PROTO` 3, the relay envelope and the
+`18.1.20` host floor stay unchanged. Registry `inputKind` is additive in `v19.4.10`
+(`49ed580fc3`, `b000b7ce29`; upstream `docs/collab.md`), and this refresh does not
+read it. `SessionState` adds optional `continueShortcuts` in `v19.4.8` and
+`isCompacting` and `isRetrying` in `v19.4.10` (#22275).
+
+OMP `v19.4.10` mirrors plan reviews as approval selects for writable guests
+(`c19a0ed6d4`) and scrolls long Ask prompts (#22029). The embedded client shows
+the host's preselected answer (`v19.5.1`, #22381), retains its own **Recommended**
+label and **Send** confirmation, and still sends neither optional transcript
+rewrite field (`file`, `atRecordStart`; `v19.4.8`, #21460). It does not import
+`DEFAULT_SPOTLIGHT_URL`, removed in `pi-wire` `v19.8.0`.
+
+OMP `v19.7.0` removed the rewind status line (`fe49390e2d`), so the status-line
+harness failed at Linux `branch-rewind` against `v19.8.2`
+([run 50323146772](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50323146772)).
+With the ancestry check from #729, the pull-request canary passed every Linux and
+supported Windows stage on `v19.8.2`
+([run 50344874067](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50344874067)).
+This does not establish a candidate, qualification, signed publication, or
+installed-byte smoke for the new pin.
 
 <!-- release-generate:current:start -->
 ## v0.14.1 preparation — not yet qualified or published

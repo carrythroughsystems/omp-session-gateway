@@ -14,7 +14,11 @@ interface AskOptionsProps {
 
 /** Render host choices, with an explicit confirmation in the embedded composer. */
 export function AskOptions({ onPick, disabled, embedded, recommendedIndex, request, sending }: AskOptionsProps): ReactNode {
-	const initialIndex = request.initialIndex ?? request.checkedIndices?.[0];
+	// Match the host's radio selection, without drawing markers on action rows such as Other or Next.
+	const markable = request.markableCount ?? request.options.length;
+	const initialIndex =
+		request.initialIndex ?? request.checkedIndices?.[0] ??
+		(request.selectionMarker === "radio" && markable > 0 ? 0 : undefined);
 	const [selectedIndex, setSelectedIndex] = useState<number | undefined>(
 		initialIndex !== undefined && initialIndex >= 0 && initialIndex < request.options.length
 			? initialIndex
@@ -29,9 +33,12 @@ export function AskOptions({ onPick, disabled, embedded, recommendedIndex, reque
 			<div className="sh-ask-options">
 				{request.options.map((option, index) => {
 					const label = typeof option === "string" ? option : option.label;
+					const marked = index < markable;
 					const checked = embedded || sending
 						? selectedIndex === index
-						: request.checkedIndices?.includes(index) ?? false;
+						: marked && (request.selectionMarker === "radio"
+							? index === (request.initialIndex ?? 0)
+							: (request.checkedIndices?.includes(index) ?? false));
 					return (
 						<button
 							key={`${request.reqId}-${index}-${label}`}
@@ -44,20 +51,22 @@ export function AskOptions({ onPick, disabled, embedded, recommendedIndex, reque
 								if (!embedded) onPick(label);
 							}}
 						>
-							<span
-								className={`sh-ask-option-marker sh-ask-option-marker-${request.selectionMarker ?? "radio"}`}
-								aria-hidden="true"
-							>
-								{embedded ? (
-									checked && <span className="sh-ask-option-marker-dot" />
-								) : request.selectionMarker === "checkbox" ? (
-									checked ? "☑" : "☐"
-								) : checked ? (
-									"◉"
-								) : (
-									"○"
-								)}
-							</span>
+							{marked && (
+								<span
+									className={`sh-ask-option-marker sh-ask-option-marker-${request.selectionMarker ?? "radio"}`}
+									aria-hidden="true"
+								>
+									{embedded ? (
+										checked && <span className="sh-ask-option-marker-dot" />
+									) : request.selectionMarker === "checkbox" ? (
+										checked ? "☑" : "☐"
+									) : checked ? (
+										"◉"
+									) : (
+										"○"
+									)}
+								</span>
+							)}
 							<span className="sh-ask-option-copy">
 								<span className="sh-ask-option-heading">
 									<span className="sh-ask-option-label">

@@ -12,9 +12,9 @@ source locations, and required attributions are included at the stated archive p
 
 ## Bundled runtime dependencies
 
-### @oh-my-pi/pi-wire@19.4.6
+### @oh-my-pi/pi-wire@19.8.2
 
-- Source: <https://github.com/can1357/oh-my-pi/tree/v19.4.6/packages/wire>
+- Source: <https://github.com/can1357/oh-my-pi/tree/v19.8.2/packages/wire>
 - License: MIT
 - Copyright: Copyright (c) 2025-2026 Can Bölük; Copyright (c) 2026 Stencil Labs, Inc.
 - License text: `licenses/runtime/@oh-my-pi__pi-wire/LICENSE`
@@ -187,8 +187,8 @@ source locations, and required attributions are included at the stated archive p
 
 ### @oh-my-pi/collab-web@16.3.6
 
-- Source: <https://github.com/can1357/oh-my-pi/tree/e8c09171198f8efaff4aefd54c8ce892a529b742/packages/collab-web>
-- Pinned source: tag `v19.4.6`, commit `e8c09171198f8efaff4aefd54c8ce892a529b742`
+- Source: <https://github.com/can1357/oh-my-pi/tree/e3b95344b3f24c7bbe42c9e482b05419cd337a00/packages/collab-web>
+- Pinned source: tag `v19.8.2`, commit `e3b95344b3f24c7bbe42c9e482b05419cd337a00`
 - License: MIT
 - Copyright: Copyright (c) 2025 Mario Zechner; Copyright (c) 2025-2026 Can Bölük; Copyright (c) 2026 Stencil Labs, Inc.
 - License text: `licenses/collab-web/LICENSE`
@@ -201,15 +201,21 @@ source locations, and required attributions are included at the stated archive p
   long-transcript windowing and coalescing-safe live-transition tail reset; exact-optional typing;
   redacted capability errors; retained hub-family renderers and older hosts' `xd://` and
   `artifact://` tool output; speech input; artwork exclusion; local theme controls without
-  `omp-stats`; and the gateway's self-hosted PUA symbol fallback. All dispositions are in
+  `omp-stats`; browser-only compaction labels and edit summaries; and the gateway's self-hosted
+  PUA symbol fallback. All dispositions are in
   `upstream/UPSTREAM.json`.
+- The browser compaction adaptation uses MIT-licensed display logic from the pinned source's
+  `packages/coding-agent/src/session/compaction/` and `packages/tui/src/theme/compaction-symbols.ts`
+  (the upstream repository license is reproduced in `licenses/collab-web/LICENSE`).
+  The edit summary adapts `packages/stats/src/sloppy-history.ts` from that source (MIT, with the
+  same license bytes reproduced in `licenses/runtime/@oh-my-pi__pi-wire/LICENSE`).
 
-### @oh-my-pi/pi-utils@19.4.6 — vendored pure helpers only
+### @oh-my-pi/pi-utils@19.8.2 — vendored pure helpers only
 
-- Source: <https://github.com/can1357/oh-my-pi/tree/e8c09171198f8efaff4aefd54c8ce892a529b742/packages/utils/src>
+- Source: <https://github.com/can1357/oh-my-pi/tree/e3b95344b3f24c7bbe42c9e482b05419cd337a00/packages/utils/src>
 - Exact source files: `marked.ts`, `marked/core.ts`, `marked/inline-closers.ts`,
   `marked/inline-text.ts`, `marked-list.ts`, `math-delimiters.ts`, `bytes.ts`, `spill-url.ts`,
-  `aes-gcm.ts`, `view-split.ts`, `json.ts`, and `format.ts`,
+  `aes-gcm.ts`, `view-split.ts`, `json.ts`, `format.ts`, `ansi-escape.ts`, and `edit-input-paths.ts`,
   copied without modifications into `packages/collab-client/upstream/src/vendor/pi-utils/`.
 - License: MIT; original Marked MIT and Markdown BSD-3-Clause notices are preserved.
 - Copyright: Copyright (c) 2018+ MarkedJS; Copyright (c) 2011-2018 Christopher Jeffrey;
