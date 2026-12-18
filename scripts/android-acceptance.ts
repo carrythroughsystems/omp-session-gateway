@@ -303,6 +303,23 @@ async function authorizationMatrix(driver: AndroidChromeDriver, label: string): 
   return value;
 }
 
+/**
+ * The airplane cycle's total network loss, entered and left through the ordered radio restore.
+ * Leaving Airplane mode with mobile data still on lets it validate before Wi-Fi rejoins: Play Services
+ * opens its push socket there and, once Wi-Fi is the default network again, that socket delivers
+ * nothing until its next heartbeat. On 2026-12-18 that held every push of the Push lane that followed
+ * this journey. Recovery is measured from the start of leaving.
+ */
+export async function airplaneOutage(command: AndroidAdbCommand, observe: () => Promise<boolean>,
+  now: () => number = () => performance.now()): Promise<{ outageBanner: boolean; leavingAt: number }> {
+  const radios = await readAndroidRadioBaseline(command);
+  await restoreAndroidRadios({ airplane: true, wifi: false, mobile: false }, command);
+  const outageBanner = await observe();
+  const leavingAt = now();
+  await restoreAndroidRadios(radios, command);
+  return { outageBanner, leavingAt };
+}
+
 /** Admit ICMP or an owned HTTPS probe before the acceptance journey and its radio mutations. */
 export async function withAndroidAcceptanceRestoration<T>(
   command: AndroidAdbCommand,
@@ -425,10 +442,9 @@ if (import.meta.main) {
 
     // Total network loss and automatic same-page recovery, with no reload and no competing fetch.
     announceAndroidStage(ANDROID_ACCEPTANCE_STAGES, "airplane recovery");
-    await adb("shell", "cmd", "connectivity", "airplane-mode", "enable");
-    outageBanner = await awaitOutage(driver, performance.now(), host, baselineTimeOrigin, continuity);
-    await adb("shell", "cmd", "connectivity", "airplane-mode", "disable");
-    airplane = await awaitRecovery(driver, "airplane", performance.now(), 160_000, origin, baselineTimeOrigin, continuity);
+    const outage = await airplaneOutage(adb, () => awaitOutage(driver, performance.now(), host, baselineTimeOrigin, continuity));
+    outageBanner = outage.outageBanner;
+    airplane = await awaitRecovery(driver, "airplane", outage.leavingAt, 160_000, origin, baselineTimeOrigin, continuity);
     if (airplane.recoveredMs !== null) {
       await sleep(10_000);
       const settled = await attempt(driver, "airplane-settled");
