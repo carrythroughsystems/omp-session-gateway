@@ -28,13 +28,874 @@ This does not establish a candidate, qualification, signed publication, or
 installed-byte smoke for the new pin.
 
 <!-- release-generate:current:start -->
-## v0.15.0 preparation — not yet qualified or published
+## Mainline v0.15.0 — qualified; stable publication pending
 
-**Prepared:** 2026-12-18. This release uses stock OMP v19.8.2 as its engineering baseline. The 5 changelog entries below record the changes since v0.14.0. Historical receipts do not qualify these bytes.
+<!-- release-generate:publication:start -->
+**Updated:** 2026-12-18. v0.15.0 is qualified for stable promotion; publication is pending. Published v0.14.0 remains GitHub Latest.
+<!-- release-generate:publication:end -->
 
-- Planned qualification: Debian 13 x86-64; macOS 27.0 (26A428) arm64 in a Virtualization.framework guest (VirtualMac2,1, ADR-033); a disposable Windows Server 2025 host (the Administrator lifecycle and a fresh standard-user install); Chrome on the physical Pixel 10 Pro, including its background-Push lane; and real iPhone, iPad, and Galaxy devices in TestingBot's cloud. Every lane must pass against these exact signed bytes before stable promotion; the plan is not evidence.
+**Candidate:** [v0.15.0-prealpha.3](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.15.0-prealpha.3).<br>
+**Source:** `bc0946c512fd916fd3cea296dbeb69cae3aa6a13`.<br>
+**Archive SHA-256:** `34244716a87bf120c770625916f88a3229827bf297115b26a93678f4410e4afe`.<br>
+**Predecessor:** published `v0.14.0`.
 
-Published v0.14.0 remains the predecessor and current stable. The planned candidate tag is `v0.15.0-prealpha.3`; no qualification or publication is claimed. The stable lock stays unchanged until approval.
+This release uses stock OMP v19.8.2 as its engineering baseline. The 5 changelog entries below record the changes since v0.14.0. Historical receipts do not qualify these bytes.
+
+### Candidate evidence
+
+Schema 3 campaign 2026-12-18T21:08:39.178Z–2026-12-18T22:08:42.869Z; orchestrator `bc0946c512fd916fd3cea296dbeb69cae3aa6a13`.
+
+| Lane | Attempts | Evidence |
+|---|---|---|
+| artifacts | 1 | Signed tag, checksums, GitHub attestations 3/3 and Sigstore bundles 3/3; v0.14.0 verified the same way. |
+| debian | 1 | Run 50389372015 succeeded (https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50389372015); OS/kernel versions and migration counts are not exported. |
+| macos | 1 | VirtualMac2,1, macOS 27.0 arm64; doctor 18/18, rollback 23/23; native addon ef4c008426cc3e6e99093dde88e7bfa4e14372a01c317d1a17fa1149aa8c1daf. |
+| ompPublication | 1 | Stock OMP v19.8.2; generation 1; publication, View/Control, new-generation/fork/resume and revocation. |
+| android | 1 | Pixel 8 Pro, Android 17 build CP4A.261205.008.B2, Chrome 159.0.8154.58; same-page unlock 7136 ms, Airplane 5742 ms, Doze 146 ms; 7/7 detectable; clean. |
+| androidPush | 1 | Android 17, Chrome 159.0.8154.58, installed WebAPK; force-stop delivered_while_force_stopped, Doze delivered_after_doze_exit; outcomes are observed variants, not delivery guarantees. |
+| androidPushCleanup | 1 | Device, browser and fixture restored. |
+| deviceCloud | 1 | TestingBot, tunnel 4.9: iPhone 17 Pro Max (26.6, safari 26.6.1); TestingBot, tunnel 4.9: iPad (9th generation) (26.6, safari 26.6); TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 158.0.8127.44). Home Screen alerts were proven only on the TestingBot iPhone and do not qualify lock-screen presentation. |
+| deviceCloudCleanup | 1 | Restored. |
+| relay | 1 | 1,800 seconds, 2026-12-18T21:23:14.358Z–2026-12-18T21:53:14.372Z; 4 transitions, final phase live. Eight-hour endurance is not claimed. |
+| cleanup | 2 | Zero gateway processes, listeners and live OMP hosts. |
+| windows | 1 | Windows x86-64 build 26100; 4 CPUs, 8186 MiB; Administrator upgrade/rollback from v0.14.0 and fresh standard-account lifecycle; interactive logon, not unattended boot. |
+| windowsCleanup | 1 | Zero instances and firewalls; tailnet node deleted and access vault removed. |
+
+<details>
+<summary>Public measured results (booleans and numbers; private identities omitted)</summary>
+
+```json
+{
+  "artifacts": {
+    "startedAt": "2026-12-18T21:08:39.184Z",
+    "completedAt": "2026-12-18T21:09:00.859Z",
+    "measurements": {
+      "signedTag": true,
+      "predecessor": {
+        "signedTag": true
+      }
+    }
+  },
+  "debian": {
+    "startedAt": "2026-12-18T21:12:03.693Z",
+    "completedAt": "2026-12-18T21:20:46.756Z",
+    "measurements": {
+      "runId": 50389372015
+    }
+  },
+  "macos": {
+    "startedAt": "2026-12-18T21:20:47.396Z",
+    "completedAt": "2026-12-18T21:23:05.358Z",
+    "measurements": {
+      "guestRebootChanged": true,
+      "consoleLogin": true,
+      "readinessPreserved": true
+    }
+  },
+  "ompPublication": {
+    "startedAt": "2026-12-18T21:23:05.734Z",
+    "completedAt": "2026-12-18T22:04:29.360Z",
+    "measurements": {
+      "generation": 1,
+      "published": true,
+      "lifecycle": {
+        "newGeneration": {
+          "sameInstance": true,
+          "generationDelta": 1,
+          "staleRejected": true,
+          "liveLaunches": 2,
+          "noStore": true
+        },
+        "fork": {
+          "sameInstance": true,
+          "generationDelta": 1,
+          "syntheticMessages": 2,
+          "staleRejected": true,
+          "liveLaunches": 2,
+          "noStore": true
+        },
+        "resumed": {
+          "newInstance": true,
+          "generation": 1,
+          "sameLabel": true,
+          "liveLaunches": 2,
+          "noStore": true,
+          "revocations": 2
+        }
+      },
+      "revoked": true
+    }
+  },
+  "android": {
+    "startedAt": "2026-12-18T21:23:13.083Z",
+    "completedAt": "2026-12-18T21:25:08.673Z",
+    "measurements": {
+      "unlockMs": 7136,
+      "airplaneRecoveredMs": 5742,
+      "dozeRecoveredMs": 146,
+      "collaboration": {
+        "viewReadOnly": true,
+        "controlWritable": true,
+        "promptAccepted": true,
+        "returnedToDirectory": true
+      }
+    }
+  },
+  "androidPush": {
+    "startedAt": "2026-12-18T21:23:13.083Z",
+    "completedAt": "2026-12-18T22:03:39.011Z",
+    "measurements": {
+      "passed": true,
+      "platform": {
+        "webApk": true,
+        "dndOff": true
+      },
+      "phases": {
+        "subscription_ready": {
+          "firstDeliveryMs": 0,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "enabled": true,
+          "dndOff": true,
+          "phaseElapsedMs": 13348
+        },
+        "private_verified": {
+          "firstDeliveryMs": 1685,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 11746,
+          "delivered": true,
+          "locked": true,
+          "singleNotification": true,
+          "detailMatched": true,
+          "elapsedMs": 2007,
+          "dndOff": true,
+          "phaseElapsedMs": 48306
+        },
+        "session_verified": {
+          "firstDeliveryMs": 1774,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 11786,
+          "delivered": true,
+          "locked": true,
+          "singleNotification": true,
+          "detailMatched": true,
+          "elapsedMs": 2145,
+          "dndOff": true,
+          "phaseElapsedMs": 60015
+        },
+        "preview_verified": {
+          "firstDeliveryMs": 1755,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 12318,
+          "delivered": true,
+          "locked": true,
+          "singleNotification": true,
+          "detailMatched": true,
+          "elapsedMs": 2113,
+          "dndOff": true,
+          "phaseElapsedMs": 60330
+        },
+        "attention_tap_verified": {
+          "firstDeliveryMs": 1734,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 1370,
+          "control": true,
+          "revalidated": true,
+          "scrubbed": true,
+          "dndOff": true,
+          "phaseElapsedMs": 49619
+        },
+        "stale_generation_verified": {
+          "firstDeliveryMs": 1602,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 9053,
+          "sameInstance": true,
+          "generationIncrement": 1,
+          "launches": 0,
+          "scrubbed": true,
+          "dndOff": true,
+          "phaseElapsedMs": 54080
+        },
+        "clear_verified": {
+          "firstDeliveryMs": 1702,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 2,
+          "ackCount": 2,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 16976,
+          "authoritativeClear": true,
+          "freshRequestRetained": true,
+          "dndOff": true,
+          "phaseElapsedMs": 75745
+        },
+        "triage_verified": {
+          "firstDeliveryMs": 610,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 26767,
+          "fifo": true,
+          "holdAdvanced": true,
+          "heldNotificationClosed": true,
+          "pendingRetained": true,
+          "requeued": true,
+          "allHeld": true,
+          "staleHoldReleased": true,
+          "undoRestored": true,
+          "undoExpired": true,
+          "attentionRestored": true,
+          "shownAll": true,
+          "mutations": 0,
+          "dndOff": true,
+          "phaseElapsedMs": 139366
+        },
+        "stale_taps_verified": {
+          "firstDeliveryMs": 1879,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 3,
+          "ackCount": 3,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 46615,
+          "resolved": true,
+          "rearmed": true,
+          "replaced": true,
+          "expired": true,
+          "launches": 0,
+          "scrubbed": true,
+          "replayed": true,
+          "dndOff": true,
+          "phaseElapsedMs": 246447
+        },
+        "fleet_enrolled": {
+          "firstDeliveryMs": 0,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "selected": true,
+          "covered": true,
+          "distinctOrigins": true,
+          "devtoolsObserver": false,
+          "dndOff": true,
+          "phaseElapsedMs": 18076
+        },
+        "fleet_private_verified": {
+          "firstDeliveryMs": 2496,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 11827,
+          "local": true,
+          "remote": true,
+          "identity": true,
+          "previewFallback": false,
+          "deduplicated": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 84296
+        },
+        "fleet_session_verified": {
+          "firstDeliveryMs": 2872,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 18087,
+          "local": true,
+          "remote": true,
+          "identity": true,
+          "previewFallback": false,
+          "deduplicated": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 79221
+        },
+        "fleet_preview_verified": {
+          "firstDeliveryMs": 2800,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 17922,
+          "local": true,
+          "remote": true,
+          "identity": true,
+          "previewFallback": true,
+          "deduplicated": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 80056
+        },
+        "fleet_race_verified": {
+          "firstDeliveryMs": 1721,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 26056,
+          "concurrent": true,
+          "exactClear": true,
+          "replacement": true,
+          "badgeReconciled": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 100702
+        },
+        "fleet_taps_verified": {
+          "firstDeliveryMs": 1675,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 1636,
+          "local": true,
+          "remote": true,
+          "exactRequest": true,
+          "scrubbed": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 89098
+        },
+        "fleet_stale_taps_verified": {
+          "firstDeliveryMs": 1825,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 29402,
+          "resolved": true,
+          "replaced": true,
+          "expired": true,
+          "launches": 0,
+          "replayed": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 160617
+        },
+        "fleet_outage_verified": {
+          "firstDeliveryMs": 1656,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 5456,
+          "stale": true,
+          "lastKnownKept": true,
+          "badgeFlag": true,
+          "recovered": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 72081
+        },
+        "fleet_restart_verified": {
+          "firstDeliveryMs": 1672,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 18217,
+          "exactClear": true,
+          "localRealertedOnce": true,
+          "noRepeats": true,
+          "newAsk": true,
+          "badgeReconciled": true,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 99160
+        },
+        "fleet_revocation_verified": {
+          "firstDeliveryMs": 1812,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "unauthorized": true,
+          "cleared": true,
+          "launches": 0,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 68727
+        },
+        "fleet_sinks_verified": {
+          "firstDeliveryMs": 0,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "clean": true,
+          "detectable": true,
+          "sinks": 18,
+          "findings": 0,
+          "devtoolsObserver": true,
+          "dndOff": true,
+          "phaseElapsedMs": 619
+        },
+        "fleet_restored": {
+          "firstDeliveryMs": 0,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "restored": true,
+          "grantsRemoved": true,
+          "sourceStopped": true,
+          "serveRestored": true,
+          "devtoolsObserver": false,
+          "dndOff": true,
+          "phaseElapsedMs": 6419
+        },
+        "force_stop_verified": {
+          "firstDeliveryMs": 1689,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 10294,
+          "freshDelivery": true,
+          "dndOff": true,
+          "phaseElapsedMs": 90971
+        },
+        "permission_verified": {
+          "firstDeliveryMs": 1845,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 8542,
+          "suppressed": true,
+          "freshDelivery": true,
+          "dndOff": true,
+          "phaseElapsedMs": 110055
+        },
+        "lock_resume_verified": {
+          "firstDeliveryMs": 1885,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 1,
+          "ackCount": 1,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 10667,
+          "lockedDelivery": true,
+          "resumed": true,
+          "dndOff": true,
+          "phaseElapsedMs": 39940
+        },
+        "network_verified": {
+          "firstDeliveryMs": 1784,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 1,
+          "sendCount": 2,
+          "ackCount": 2,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 22358,
+          "wifiDelivery": true,
+          "cellularDelivery": true,
+          "airplaneSuppressed": true,
+          "recovered": true,
+          "dndOff": true,
+          "phaseElapsedMs": 160380
+        },
+        "doze_verified": {
+          "firstDeliveryMs": 0,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "dndOff": true,
+          "phaseElapsedMs": 89562
+        },
+        "forbidden_sinks_verified": {
+          "firstDeliveryMs": 0,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "detectable": true,
+          "clean": true,
+          "sinks": 10,
+          "findings": 0,
+          "gatewayLogsDiscarded": true,
+          "gatewayStructuredLogsSafe": true,
+          "dndOff": true,
+          "phaseElapsedMs": 13663
+        },
+        "evidence_complete": {
+          "firstDeliveryMs": 0,
+          "secondDeliveryMs": 0,
+          "deliveryRearmCount": 0,
+          "deliveryRearmReason": 0,
+          "subscriptionCount": 0,
+          "sendCount": 0,
+          "ackCount": 0,
+          "latePostCount": 0,
+          "latePostMs": 0,
+          "clearMs": 0,
+          "passed": true,
+          "dndOff": true,
+          "phaseElapsedMs": 162
+        }
+      },
+      "cleanup": {
+        "restored": true,
+        "deviceRestored": true,
+        "browserRestored": true,
+        "fixtureStopped": true
+      }
+    }
+  },
+  "androidPushCleanup": {
+    "startedAt": "2026-12-18T22:03:39.014Z",
+    "completedAt": "2026-12-18T22:03:41.527Z",
+    "measurements": {
+      "restored": true,
+      "pixelBaseline": {
+        "airplaneOff": true,
+        "mobileDataOn": true,
+        "wifiUp": true,
+        "vpnUp": true,
+        "gcmConnectedOnWifi": true
+      }
+    }
+  },
+  "deviceCloud": {
+    "startedAt": "2026-12-18T21:23:13.083Z",
+    "completedAt": "2026-12-18T21:27:51.190Z",
+    "measurements": {
+      "passed": true,
+      "targets": {
+        "iphone": {
+          "appAssetMatched": true,
+          "viewReadOnly": true,
+          "controlWritable": true,
+          "promptAccepted": true,
+          "returnedToDirectory": true,
+          "sinksDetectable": 7,
+          "sinkFindings": 0,
+          "homeScreenApp": true,
+          "alertsEnabled": true,
+          "subscriptionOmitsExpirationTime": true,
+          "deliveredMs": 6473,
+          "tapOpenedControl": true,
+          "tapUrlScrubbed": true,
+          "alertsDisabled": true,
+          "tunnelRefusals": 9,
+          "elapsedMs": 74555
+        },
+        "ipad": {
+          "appAssetMatched": true,
+          "viewReadOnly": true,
+          "controlWritable": true,
+          "promptAccepted": true,
+          "returnedToDirectory": true,
+          "sinksDetectable": 7,
+          "sinkFindings": 0,
+          "tunnelRefusals": 5,
+          "elapsedMs": 39239
+        },
+        "android": {
+          "appAssetMatched": true,
+          "viewReadOnly": true,
+          "controlWritable": true,
+          "promptAccepted": true,
+          "returnedToDirectory": true,
+          "sinksDetectable": 7,
+          "sinkFindings": 0,
+          "tunnelRefusals": 19,
+          "elapsedMs": 20012
+        }
+      },
+      "audit": {
+        "records": 3,
+        "recordsExposingLinks": 0,
+        "recordsWithMedia": 0,
+        "lingeringSignedArtifacts": 0,
+        "testingbotRecords": 3,
+        "browserstackRecords": 0,
+        "dashboardReferences": 0
+      }
+    }
+  },
+  "deviceCloudCleanup": {
+    "startedAt": "2026-12-18T21:27:51.192Z",
+    "completedAt": "2026-12-18T21:27:52.394Z",
+    "measurements": {
+      "restored": true,
+      "activeVendorSessions": 0
+    }
+  },
+  "relay": {
+    "startedAt": "2026-12-18T21:23:13.083Z",
+    "completedAt": "2026-12-18T21:53:14.569Z",
+    "measurements": {
+      "durationSeconds": 1800,
+      "transitions": 4
+    }
+  },
+  "cleanup": {
+    "startedAt": "2026-12-18T22:04:29.365Z",
+    "completedAt": "2026-12-18T22:04:38.369Z",
+    "measurements": {
+      "gatewayProcesses": 0,
+      "gatewayListeners": 0,
+      "liveOmpHosts": 0
+    }
+  },
+  "windows": {
+    "startedAt": "2026-12-18T21:12:03.693Z",
+    "completedAt": "2026-12-18T22:08:00.387Z",
+    "measurements": {
+      "timings": {
+        "firewall_created": 3235,
+        "instance_created": 2704,
+        "transport_ready": 361844,
+        "toolchain_staged": 497313,
+        "predecessor_installed": 12061,
+        "candidate_upgraded": 23610,
+        "reboot_requested": 21911,
+        "prelogin_verified": 66487,
+        "postlogin_ready": 31677,
+        "doctor_passed": 6141,
+        "omp_published": 20243,
+        "pixel_verified": 2055388,
+        "omp_revoked": 12096,
+        "readiness_rotated": 10323,
+        "predecessor_restored": 13089,
+        "candidate_restored": 13864,
+        "candidate_uninstalled": 7699,
+        "standard_user_prepared": 8375,
+        "standard_tailnet_released": 6036,
+        "standard_tailnet_joined": 3480,
+        "standard_interactive_ready": 13597,
+        "standard_candidate_installed": 21461,
+        "standard_reboot_requested": 21975,
+        "standard_prelogin_verified": 69279,
+        "standard_postlogin_ready": 17546,
+        "standard_doctor_passed": 7958,
+        "standard_readiness_rotated": 10477,
+        "standard_candidate_uninstalled": 9449,
+        "evidence_complete": 0
+      },
+      "observations": {
+        "windowsBuild": 26100,
+        "cpus": 4,
+        "memoryMiB": 8186,
+        "transportStabilitySamples": 3,
+        "transportStabilityDurationMs": 65452.959042,
+        "taggedNode": true,
+        "tunMode": true,
+        "funnelOff": true,
+        "loopbackOnly": true,
+        "configPreserved": true,
+        "readinessPreserved": true,
+        "restored": true,
+        "doctorChecks": 18,
+        "doctorTrue": 15,
+        "doctorIdentityAllowed": false,
+        "doctorPwa": false,
+        "doctorSessionHealth": false,
+        "doctorSecurityHeaders": true,
+        "logonTrigger": true,
+        "interactivePrincipal": true,
+        "logonTriggerScoped": true,
+        "preloginSamples": 3,
+        "preloginDurationMs": 48556,
+        "automaticStartMs": 31677,
+        "namedPipe": true,
+        "generation": 1,
+        "viewStatus": 200,
+        "controlStatus": 200,
+        "staleViewStatus": 409,
+        "staleControlStatus": 409,
+        "noStore": true,
+        "pixelIdentityAccepted": true,
+        "viewReadOnly": true,
+        "controlWritable": true,
+        "promptAccepted": true,
+        "returnedToDirectory": true,
+        "revoked": true,
+        "readinessChanged": true,
+        "historySelected": true,
+        "uninstalled": true,
+        "standardUserNonAdmin": true,
+        "standardUserNoSecurityPrivilege": true,
+        "standardPreloginSamples": 3,
+        "standardPreloginDurationMs": 48442,
+        "standardAutomaticStartMs": 17545,
+        "standardDoctorChecks": 18,
+        "standardDoctorTrue": 15,
+        "standardReadinessChanged": true,
+        "standardUninstalled": true,
+        "standardConfigPreserved": true,
+        "standardReadinessPreserved": true
+      },
+      "doctor": {
+        "true": 15,
+        "total": 18
+      }
+    }
+  },
+  "windowsCleanup": {
+    "startedAt": "2026-12-18T22:08:00.388Z",
+    "completedAt": "2026-12-18T22:08:42.865Z",
+    "measurements": {
+      "instancesRemaining": 0,
+      "firewallsRemaining": 0,
+      "tailnetDeleted": true,
+      "vaultRemoved": true,
+      "tailnetNodesRemaining": 0,
+      "pixelBaseline": {
+        "airplaneOff": true,
+        "mobileDataOn": true,
+        "wifiUp": true,
+        "vpnUp": true,
+        "gcmConnectedOnWifi": true
+      },
+      "guestCleanupFailures": 0,
+      "guestCommandsSkipped": false
+    }
+  }
+}
+```
+
+</details>
+
+**Runtime equivalence gate:** the approval driver must compare a clean stable-channel build with the qualified candidate before merging. The receipt does not prove that later build comparison. Only release-info.json, SBOM.spdx.json, STABLE_RELEASE.lock.json and schemas/stable-release.schema.json may differ.
+
+<!-- release-generate:smoke:start -->
+Published-byte smoke is pending stable publication.
+<!-- release-generate:smoke:end -->
 <!-- release-generate:current:end -->
 
 ## v0.14.1 preparation — not yet qualified or published

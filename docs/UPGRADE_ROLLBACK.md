@@ -147,10 +147,14 @@ Returning from `v0.4.0` or later to `v0.3.0` also requires a stopped transition 
 - Never restores `publisher-token` or `v0.3.0` compatibility: pointer `rollback` switches only between retained `v0.4.0+` gateway runtimes.
 
 <!-- release-generate:predecessor:start -->
+## v0.15.0 predecessor compatibility
+
+The selected predecessor is published v0.14.0. Gateway rollback does not change the separately running OMP process. This release uses stock OMP v19.8.2; retained-runtime selection does not restore the predecessor's OMP baseline. After a v0.15.0 install, `rollback --to` selects only runtimes pruning retained. VirtualMac2,1, macOS 27.0 arm64; doctor 18/18, rollback 23/23; native addon ef4c008426cc3e6e99093dde88e7bfa4e14372a01c317d1a17fa1149aa8c1daf. Windows history-selected restoration passed. Preserve configuration and readiness state. Earlier predecessors retain the compatibility limits below; their receipts do not qualify this candidate.
+<!-- release-generate:predecessor:end -->
+
 ## v0.14.0 predecessor compatibility
 
 The selected predecessor is published v0.13.0. Gateway rollback does not change the separately running OMP process. This release uses stock OMP v19.4.6; retained-runtime selection does not restore the predecessor's OMP baseline. After a v0.14.0 install, `rollback --to` selects only runtimes pruning retained. VirtualMac2,1, macOS 27.0 arm64; doctor 18/18, rollback 23/23; native addon c21ded08f2a875150ee43a6f1a4c43a1727196ce4dfbfbdcfeb790f52d5b7fd0. Windows history-selected restoration passed. Preserve configuration and readiness state. Earlier predecessors retain the compatibility limits below; their receipts do not qualify this candidate.
-<!-- release-generate:predecessor:end -->
 
 ## v0.13.0 predecessor compatibility
 

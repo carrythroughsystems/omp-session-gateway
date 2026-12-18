@@ -158,7 +158,7 @@ Read the [security model](docs/SECURITY.md) or [report a vulnerability privately
 | Android | A physical Pixel (Chrome on Android), including background alerts; a cloud Samsung Galaxy |
 | iPhone & iPad | A cloud iPhone and iPad on Safari; iPhone background alerts in the Home Screen app (not the lock screen) |
 | Desktop Chrome, Edge, Firefox, Safari | CI only (Chromium, Firefox, and WebKit engines) |
-| Exact qualified OMP | `v19.4.6` ([`e8c0917119`](https://github.com/can1357/oh-my-pi/commit/e8c09171198f8efaff4aefd54c8ce892a529b742)); Bun `1.4.5` |
+| Exact qualified OMP | `v19.8.2` ([`e3b95344b3`](https://github.com/can1357/oh-my-pi/commit/e3b95344b3f24c7bbe42c9e482b05419cd337a00)); Bun `1.4.5` |
 
 Every row is **supported**: tested in CI on each change, bug reports accepted. **Qualified** names the exact hardware, OS, and browser versions verified for the latest release — see [Platforms and browsers](docs/COMPATIBILITY.md#platforms-and-browsers) and [Current claim](docs/COMPATIBILITY.md#current-claim).
 
