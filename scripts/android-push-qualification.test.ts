@@ -1511,9 +1511,12 @@ test("a clear deferred after forced Doze is flushed by resuming the app, and no 
   expect(f.state()).toMatchObject({ started: false, asking: false, device: baseline, browser: browserBaseline, shown: undefined });
 });
 
-test("567 network delivery checks push transport after each Wi-Fi restore and before its wait", async () => {
+// 2026-12-18: the Android lane before this one left the push socket in use on mobile data; the lane
+// re-establishes its transport before it captures the browser or sends anything.
+test("567 push transport is checked at lane start, after each Wi-Fi restore and before each wait", async () => {
   const host = fake(), events: string[] = [], targets: { wifi: boolean; mobile: boolean }[] = [];
-  const network = host.runtime.network, observe = host.runtime.observe;
+  const network = host.runtime.network, observe = host.runtime.observe, browser = host.runtime.browser;
+  host.runtime.browser = async () => { events.push("browser"); return browser(); };
   eventBackedTelemetry(host);
   const begin = host.runtime.beginDeliveryTelemetry!;
   let phase = "", wifi = false, waiting = false;
@@ -1536,7 +1539,8 @@ test("567 network delivery checks push transport after each Wi-Fi restore and be
     return observe(...args);
   };
   expect((await runAndroidPush(host.input)).passed).toBe(true);
-  expect(targets).toEqual([{ wifi: true, mobile: true }, { wifi: true, mobile: true }]);
+  expect(targets).toEqual([{ wifi: true, mobile: true }, { wifi: true, mobile: true }, { wifi: true, mobile: true }]);
+  expect(events.slice(0, 2)).toEqual(["transport", "browser"]);
   const restores = events.flatMap((event, index) => event === "network wifi" ? [index] : []);
   expect(restores).toHaveLength(2);
   for (const index of restores) expect(events.slice(index, index + 4)).toEqual([
@@ -1554,7 +1558,7 @@ test("567 a false push transport result still leaves missing delivery as deliver
   await expect(runAndroidPush(host.input)).rejects.toMatchObject({
     evidence: { lane: "androidPush", step: "network_verified", class: "harness", reason: "delivery_timeout" },
   });
-  expect(targets).toEqual([{ wifi: true, mobile: true }, { wifi: true, mobile: true }]);
+  expect(targets).toEqual([{ wifi: true, mobile: true }, { wifi: true, mobile: true }, { wifi: true, mobile: true }]);
   expect(host.state()).toMatchObject({ started: false, asking: false, device: baseline, browser: browserBaseline, shown: undefined });
   expect(androidPushNeedsCleanup(host.checkpoints.at(-1))).toBe(false);
 });

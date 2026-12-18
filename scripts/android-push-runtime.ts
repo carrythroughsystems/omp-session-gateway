@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { parsePushConfigResponse, parseSessionListResponse } from "../packages/protocol/src/validation.ts";
 import { PUSH_API_VERSION, type PushDetailLevel, type SessionMetadata } from "../packages/protocol/src/types.ts";
 import { AndroidBrowserCleanupError, AndroidDevtoolsConnectionError, withAndroidChrome, requireSingleDevice, parseAndroidPackageVersion, parseAlternateBouncerFocused, requireAndroidDevicePreconditions, parseKeyguardShowing, readAndroidRadioBaseline, restoreAndroidRadios, readAndroidQualificationPin, resolveAndroidBrowserTarget, parseAndroidVpnNetwork, parseGcmTransport, readPixelBaseline, ensureAndroidPublicDns,
-  runAdb, wakeAndroidDisplay, unlockAndroidKeyguard, showAndroidPinBouncer, type AndroidAdbCommand, type AndroidChromeDriver, type AndroidExecution } from "./android-device.ts";
+  reconnectTailscaleVpn, runAdb, wakeAndroidDisplay, unlockAndroidKeyguard, showAndroidPinBouncer, type AndroidAdbCommand, type AndroidChromeDriver, type AndroidExecution } from "./android-device.ts";
 import { closeWebApk, openWebApk, requireWebApk, webApkTasks } from "./android-webapk.ts";
 import { readAndroidUi, findAndroidNotification, tapAndroidNotification, readAndroidNotificationRecords, parseAndroidNotificationRecords, notificationMatchesDigest, trackUnchangedNotificationPost, NotificationOverlapError, type AndroidUiNode, type NotificationExpectation } from "./android-notification.ts";
 import { commandPushFixture, executeFixture, type FixtureExecutor, type PushFixtureLocation } from "./push-qualification-fixture.ts";
@@ -1183,7 +1183,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
       const start = runtime.now();
       let gcmRemedyApplied = false, mutationInFlight = false, reconnectObserved = false;
       let lastConnected: boolean | undefined;
-      let sample = "Is client connected: unavailable; Reconnect Scheduler Alarm: unavailable";
+      let sample = "Is client connected: unavailable; In use on Wi-Fi: unavailable; Tailscale VPN: unread; Reconnect Scheduler Alarm: unavailable";
       const observations = () => ({ gcmConnected: lastConnected === true, gcmRemedyApplied });
       const diagnostic = (cause?: unknown) => new Error(`GcmService censored sample: ${sample}`, cause === undefined ? undefined : { cause });
       const fail = (reason: "gcm_disconnected" | "invalid_evidence" | "deadline_exceeded", cause?: unknown): never => {
@@ -1222,16 +1222,13 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
           observations: { ...evidence.observations, ...observations() } }, { cause: diagnostic(error) }),
         pixelUnrestored(error) ? { pixelUnrestored: true } : {});
       };
-      const read = async (windowDeadline?: number): Promise<boolean> => {
-        checkExecution();
-        const device = await selectDevice();
+      const dumpsys = async (device: string, args: readonly string[], windowDeadline?: number): Promise<string> => {
         if (windowDeadline !== undefined && runtime.now() >= windowDeadline) expiredWindow();
         const commandDeadline = runtime.now() + 10_000;
         const deadline = Math.min(commandDeadline, windowDeadline ?? Infinity);
-        let dump: string;
+        let output: string;
         try {
-          dump = await boundedAdb(device, ["shell", "dumpsys", "activity", "service", "GcmService"],
-            Math.max(1, deadline - runtime.now()));
+          output = await boundedAdb(device, ["shell", "dumpsys", ...args], Math.max(1, deadline - runtime.now()));
         } catch (error) {
           rethrowPushSafetyFailure(error);
           const current = executionFailure(error);
@@ -1244,23 +1241,38 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
         // Late output cannot replace the last observation actually made inside this window.
         if (windowDeadline !== undefined && runtime.now() >= windowDeadline) expiredWindow();
         if (runtime.now() >= commandDeadline) fail("deadline_exceeded");
-        const { connected } = parseGcmTransport(dump);
+        return output;
+      };
+      // Ready is the Push lane's transport: the socket in use on Wi-Fi with the Tailscale VPN up. A
+      // socket opened on mobile data stays in use there, silent once Wi-Fi is the default network.
+      const read = async (windowDeadline?: number): Promise<boolean> => {
+        checkExecution();
+        const device = await selectDevice();
+        const dump = await dumpsys(device, ["activity", "service", "GcmService"], windowDeadline);
+        const { connected, wifi } = parseGcmTransport(dump);
         const alarm = dump.match(/^[ \t]*Reconnect Scheduler Alarm: (OFF|in PT(?=\d)(?:\d{1,3}H)?(?:\d{1,3}M)?(?:\d{1,3}(?:\.\d{1,3})?S)?)[ \t]*\r?$/mu)?.[1] ?? "unavailable";
-        sample = `Is client connected: ${connected ?? "unavailable"}; Reconnect Scheduler Alarm: ${alarm}`;
-        lastConnected = connected;
+        const describe = (vpn: string) => {
+          sample = `Is client connected: ${connected ?? "unavailable"}; In use on Wi-Fi: ${connected === undefined ? "unavailable" : wifi}; Tailscale VPN: ${vpn}; Reconnect Scheduler Alarm: ${alarm}`;
+        };
+        describe("unread");
+        lastConnected = connected === undefined ? undefined : false;
         if (connected === undefined) fail("invalid_evidence");
         if (windowDeadline !== undefined) reconnectObserved = true;
-        return connected === true;
+        if (connected !== true || !wifi) return false;
+        const vpn = parseAndroidVpnNetwork(await dumpsys(device, ["connectivity"], windowDeadline));
+        describe(String(vpn));
+        lastConnected = vpn;
+        return vpn;
       };
       try {
         if (await read()) return { observations: { gcmConnected: true, gcmRemedyApplied }, diagnostic: diagnostic() };
-        // Record the attempted cycle before either mutating command; restoration owns uncertain exits.
+        // Record the attempted reconnect before either broadcast; restoration owns uncertain exits.
         await checkpoint();
         gcmRemedyApplied = true; mutationInFlight = true;
-        await boundedAdb(await selectDevice(), ["shell", "svc", "wifi", "disable"], 10_000);
-        await runtime.pause(2_000);
-        await checkpoint();
-        await boundedAdb(await selectDevice(), ["shell", "svc", "wifi", "enable"], 10_000);
+        // With the VPN down, Play Services reopens its socket on the default network, Wi-Fi, and the VPN
+        // returns over it. A Wi-Fi off/on cycle let mobile data carry that reconnect instead.
+        await reconnectTailscaleVpn(async (...args) => boundedAdb(await selectDevice(), args, 10_000),
+          async milliseconds => { await runtime.pause(milliseconds); await checkpoint(); });
         mutationInFlight = false;
         const deadline = runtime.now() + 30_000;
         while (runtime.now() < deadline) {
@@ -1305,10 +1317,7 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
       try {
         if (await poll(15_000)) return true;
         await checkpoint();
-        await command("shell", "am", "broadcast", "-a", "com.tailscale.ipn.DISCONNECT_VPN", "-n", "com.tailscale.ipn/.IPNReceiver");
-        await runtime.pause(3_000);
-        await checkpoint();
-        await command("shell", "am", "broadcast", "-a", "com.tailscale.ipn.CONNECT_VPN", "-n", "com.tailscale.ipn/.IPNReceiver");
+        await reconnectTailscaleVpn(command, async milliseconds => { await runtime.pause(milliseconds); await checkpoint(); });
         return await poll(45_000);
       } catch (error) {
         rethrowPushSafetyFailure(error);
