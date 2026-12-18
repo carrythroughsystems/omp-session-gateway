@@ -20,7 +20,7 @@ describe("embedded client provenance", () => {
     expect(provenance.tree).toMatch(/^[a-f0-9]{40}$/);
     expect(provenance.tag).toBe(`v${manifest.dependencies["@oh-my-pi/pi-wire"]}`);
     expect(provenance.bunVersion).toBe("1.4.4");
-    expect(provenance.additionalSources).toHaveLength(12);
+    expect(provenance.additionalSources).toHaveLength(14);
     for (const source of provenance.additionalSources) {
       expect(source.commit).toBe(provenance.commit);
       expect(source.packageVersion).toBe(manifest.dependencies["@oh-my-pi/pi-wire"]);
@@ -64,7 +64,10 @@ describe("embedded client provenance", () => {
       expect(await Bun.file(resolve(upstream, entry.sourcePath)).exists()).toBe(entry.vendored);
       expect([...inputs].some(path => path.endsWith(`/collab-client/upstream/${entry.sourcePath}`))).toBeFalse();
     }
-    expect([...inputs].some(path => /\/(?:omp-stats|pi-natives|pi-utils)\//.test(path) && !path.includes("/vendor/pi-utils/"))).toBeFalse();
+    expect([...inputs].some(path =>
+      /\/(?:omp-stats|pi-agent-core|pi-coding-agent|coding-agent|pi-natives|pi-tui|pi-utils)\//.test(path) &&
+      !path.includes("/vendor/pi-utils/"),
+    )).toBeFalse();
     const js = await result.outputs.find(output => output.path.endsWith(".js"))!.text();
     expect(js).not.toContain("M10 14h44v9H43v33h-9V23h-9v22h-9V23H10z");
     expect(js).not.toContain("Each child in a list should have a unique");

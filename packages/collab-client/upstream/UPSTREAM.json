@@ -1,75 +1,75 @@
 {
   "repository": "https://github.com/can1357/oh-my-pi",
-  "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
-  "tree": "e9f2acde2288796675e4d878fdb9d7f2d7542563",
-  "tag": "v19.4.6",
+  "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+  "tree": "2b236c570bc1c391e33288646f71a39cc446f629",
+  "tag": "v19.8.2",
   "package": "@oh-my-pi/collab-web",
   "packageVersion": "16.3.6",
   "sourcePath": "packages/collab-web",
-  "observedAt": "2026-12-06",
+  "observedAt": "2026-12-18",
   "bunVersion": "1.4.4",
   "schemaVersion": 1,
   "additionalSources": [
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "sourcePath": "packages/utils/src/marked.ts",
       "vendoredPath": "src/vendor/pi-utils/marked.ts",
       "blob": "75369d2cdb83f360ade03cafa325858ef631bce6"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "sourcePath": "packages/utils/src/marked/core.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/core.ts",
-      "blob": "189a0a6302c552ee9f330918ae3d9a01648e200b"
+      "blob": "a19bb910de6a8469542ee8495e7e8f2c1c193147"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "sourcePath": "packages/utils/src/marked/inline-closers.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/inline-closers.ts",
-      "blob": "89e2b6d39dfb1be641fcacc0dbdc5df113b2d86f"
+      "blob": "64b20c31021101186964f4d146895aee65929c71"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "sourcePath": "packages/utils/src/marked/inline-text.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/inline-text.ts",
       "blob": "f2072e9036048ef86d479cf2336336e7f893329b"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "sourcePath": "packages/utils/src/marked-list.ts",
       "vendoredPath": "src/vendor/pi-utils/marked-list.ts",
       "blob": "f7fd8fb4ab5147576345f9427f9b8c05c4bf7fd0"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "sourcePath": "packages/utils/src/math-delimiters.ts",
       "vendoredPath": "src/vendor/pi-utils/math-delimiters.ts",
-      "blob": "dd0dcbb7fe62d1159f51150bc2d3fdad2ed8bc4f"
+      "blob": "ad2211662bf42320ead7343e0a3827f3b138cb60"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/bytes.ts",
       "vendoredPath": "src/vendor/pi-utils/bytes.ts",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
-      "blob": "2e003975f10be65ceed83e73b5999ce6ba0160b0"
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "blob": "ea4c3758e26351278ea9821a4a5bc66db34bb34e"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "sourcePath": "packages/utils/src/spill-url.ts",
       "vendoredPath": "src/vendor/pi-utils/spill-url.ts",
       "blob": "75450326e7996342ef48164664f06a8842558396"
@@ -78,33 +78,49 @@
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/aes-gcm.ts",
       "vendoredPath": "src/vendor/pi-utils/aes-gcm.ts",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "blob": "60b17996502d1c223c61e83335c14a502f260881"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/view-split.ts",
       "vendoredPath": "src/vendor/pi-utils/view-split.ts",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
       "blob": "06374aeb82adadbe0b4536e9cf463b16b9058feb"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/json.ts",
       "vendoredPath": "src/vendor/pi-utils/json.ts",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
-      "blob": "f518884e6b9ac47f00b96a7d4cc18260a60f7c27"
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "blob": "0a9bf4df9822f4df63421905e8813562b06b3383"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/format.ts",
       "vendoredPath": "src/vendor/pi-utils/format.ts",
-      "packageVersion": "19.4.6",
-      "commit": "e8c09171198f8efaff4aefd54c8ce892a529b742",
-      "blob": "8d17572ce10a90a7b4c08d135577cfaab1c61842"
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "blob": "5e7fea4d6714e74af60558c01b30b1de29873ac5"
+    },
+    {
+      "package": "@oh-my-pi/pi-utils",
+      "sourcePath": "packages/utils/src/ansi-escape.ts",
+      "vendoredPath": "src/vendor/pi-utils/ansi-escape.ts",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "blob": "6a49dd3de6fcba107d01cab9576fb9cb252db56c"
+    },
+    {
+      "package": "@oh-my-pi/pi-utils",
+      "sourcePath": "packages/utils/src/edit-input-paths.ts",
+      "vendoredPath": "src/vendor/pi-utils/edit-input-paths.ts",
+      "packageVersion": "19.8.2",
+      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "blob": "a2389b78a53d88df6172b3000a591a7755faa48d"
     }
   ],
   "excludedEntrypoints": [
@@ -397,7 +413,7 @@
       },
       {
         "id": "exact-optional-fields",
-        "purpose": "Omit absent View write tokens and optional agent-command text/tool intent under exactOptionalPropertyTypes.",
+        "purpose": "Omit absent View write tokens and optional agent-command text, tool intent, and notice compaction status under exactOptionalPropertyTypes.",
         "files": [
           "src/lib/link.ts",
           "src/lib/client.ts"
@@ -412,7 +428,7 @@
             "case": "drops every mutating frame after a read-only welcome"
           }
         ],
-        "upstreamStatus": "Upstream delegates links to the pi-wire codec, which sets writeToken to undefined on View results rather than omitting it.",
+        "upstreamStatus": "The upstream pi-wire codec sets writeToken to undefined on View results, and upstream collab-web sets compaction to undefined on unrelated notices.",
         "removeWhen": "Upstream typechecks under the gateway exact-optional configuration."
       },
       {
@@ -453,7 +469,7 @@
             "case": "keeps the recommended option and confirms the choice only on Send in the embed"
           }
         ],
-        "upstreamStatus": "Upstream factors select buttons into AskOptions but does not show the active recommendation.",
+        "upstreamStatus": "Upstream v19.5.1 marks preselected radio choices, but does not expose the explicit Recommended label from the active tool call.",
         "removeWhen": "Upstream exposes equivalent recommendation metadata in the active composer."
       },
       {
@@ -479,7 +495,7 @@
             "case": "keeps the recommended option and confirms the choice only on Send in the embed"
           }
         ],
-        "upstreamStatus": "Upstream AskOptions submits immediately on selection; embedded selection and confirmation remain separate.",
+        "upstreamStatus": "Upstream scrolls long Asks and respects markableCount but submits immediately on selection; embedded selection and confirmation remain separate.",
         "removeWhen": "Upstream embedding preserves ordinary drafts, photos, scroll and Show earlier across Ask transitions."
       },
       {
@@ -543,12 +559,14 @@
       },
       {
         "id": "pure-helper-imports",
-        "purpose": "Use twelve exact pure pi-utils helper files instead of installing pi-utils or pi-natives.",
+        "purpose": "Use fourteen exact pure pi-utils helper files instead of installing pi-utils or pi-natives.",
         "files": [
           "src/lib/codec.ts",
+          "src/lib/compaction.ts",
           "src/components/transcript/Markdown.tsx",
           "src/components/transcript/math.ts",
           "src/tool-render/tools/bash.tsx",
+          "src/tool-render/tools/edit.tsx",
           "src/tool-render/tools/eval.tsx",
           "src/tool-render/tools/todo.tsx",
           "src/tool-render/util.ts"
@@ -565,6 +583,42 @@
         ],
         "upstreamStatus": "upstream source copied exactly; only consumer import paths are local",
         "removeWhen": "Upstream publishes a browser-only helper package without the native closure."
+      },
+      {
+        "id": "browser-compaction-labels",
+        "purpose": "Render upstream compaction notices and transcript markers, including older entries without method metadata, using only public pi-wire frames and pure local helpers.",
+        "files": [
+          "src/lib/compaction.ts",
+          "src/lib/client.ts",
+          "src/components/transcript/Transcript.tsx"
+        ],
+        "proof": [
+          {
+            "file": "packages/collab-client/test/socket.test.ts",
+            "case": "reports the method that compacted and never reuses a previous pass's marker"
+          },
+          {
+            "file": "packages/collab-client/test/transcript.test.ts",
+            "case": "renders current and legacy compaction entries without exposing hidden markers"
+          }
+        ],
+        "upstreamStatus": "Upstream collab-web imports coding-agent/session/compaction labels and transcript-label, and portable symbols backed by pi-tui. The local module adapts those display helpers without importing private host or TUI modules.",
+        "removeWhen": "Upstream compaction display depends only on browser-safe public or vendored helpers."
+      },
+      {
+        "id": "browser-edit-history",
+        "purpose": "Summarize file headers and operations for colon edits and older edit formats without loading omp-stats.",
+        "files": [
+          "src/tool-render/tools/edit.tsx"
+        ],
+        "proof": [
+          {
+            "file": "packages/collab-client/test/tool-render.test.ts",
+            "case": "summarizes colon and archived edit operations without counting raw body rows"
+          }
+        ],
+        "upstreamStatus": "Upstream edit.tsx uses packages/stats/src/sloppy-history.ts. The embed ports just its file/action traversal and vendors pi-utils edit-input-paths.ts unchanged.",
+        "removeWhen": "Upstream edit cards work with the pure parser helper alone or a browser-safe source dependency."
       },
       {
         "id": "no-omp-stats-theme",

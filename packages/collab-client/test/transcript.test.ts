@@ -102,6 +102,34 @@ afterAll(() => {
   restoreDomGlobals();
 });
 
+test("renders current and legacy compaction entries without exposing hidden markers", async () => {
+  const base = { parentId: null, timestamp: "2026-08-01T00:00:00.000Z" };
+  const compact = { ...base, type: "compaction" as const, firstKeptEntryId: "z", summary: "Earlier work", tokensBefore: 600 };
+  const idle = {
+    ...base, type: "custom_message" as const, customType: "idle-compaction-marker", content: "Old marker text",
+    details: { method: "soft", trigger: "cold-resume", tokensBefore: 500, tokensAfter: 80 },
+  };
+  const delta = { ...base, type: "custom" as const, customType: "shake-delta-v1" };
+  const { root } = await mountTranscript(transcriptProps([
+    { ...compact, id: "c", method: "spotlight", tokensAfter: 50, warning: "Limited savings" },
+    { ...compact, id: "legacy" },
+    { ...idle, id: "visible", display: true },
+    { ...idle, id: "hidden", display: false },
+    { ...delta, id: "shake", data: { marker: { method: "shake", trigger: "shake", tokensBefore: 90, tokensAfter: 40 } } },
+    { ...delta, id: "old-delta", data: { edits: [] } },
+    { ...base, id: "handoff", type: "custom_message", customType: "handoff", display: true, content: "Continue the earlier work" },
+  ]));
+  expect(queryAll(root, "tr-divider").map(textOf)).toEqual([
+    "🔦 Spotlit · 600 → 50 tokens · Limited savings",
+    "📦 Compacted · 600 tokens",
+    "🪶 Soft compacted ❄️ · 500 → 80 tokens",
+    "🫨 Shaken · 90 → 40 tokens",
+  ]);
+  expect(textOf(root)).not.toContain("Old marker text");
+  expect(textOf(root)).toContain("🤝 Handed off");
+  expect(textOf(root)).toContain("Continue the earlier work");
+});
+
 test("announces thinking disclosure state and reveals the text only when expanded", async () => {
   const text = "Thinking through the compatibility check";
   const entry: SessionEntry = {

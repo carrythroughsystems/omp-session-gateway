@@ -42,6 +42,12 @@ Cite the merged general-purpose collaboration and discovery contribution ([PR #1
 
 Entries below are dated upstream compatibility reviews and are kept as written.
 
+### v19.8.2 — 2026-12-18
+
+`v19.8.2` (`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree `2b236c570bc1c391e33288646f71a39cc446f629`) keeps registry v1, discovery paths and native IPC query framing, `collab.autoStart`, `COLLAB_PROTO` 3 and the relay envelope unchanged. `inputKind` is optional and additive (see [upstream registry docs](https://github.com/can1357/oh-my-pi/blob/v19.8.2/docs/collab.md)); the pin keeps the `18.1.20` minimum and does not consume the new field. Official native tarballs supply the Darwin arm64 and Windows x64 pins.
+
+The refreshed browser client adopts scrollable Ask controls, radio preselection, compaction display and edit summaries while retaining the gateway's in-memory launch, View guards, older-host rendering and explicit **Send**. The wire update does not change transcript-read requests from the browser. The canary's old rewind status expectation is incompatible with `v19.7.0` and newer; #729 replaced it with the next prompt's ancestry, since rewinds are in place again from `v19.4.9`. See [OMP integration](OMP_INTEGRATION.md#additive-activity-compatibility) and [Release status](RELEASE_STATUS.md) for what the source review and canary establish.
+
 ### v19.4.6 — 2026-12-06
 
 `v19.4.6` (`e8c09171198f8efaff4aefd54c8ce892a529b742`, tree `e9f2acde2288796675e4d878fdb9d7f2d7542563`) leaves the registry, `collab.autoStart` settings, and native IPC endpoint naming unchanged from v19.1.1. The touch broker runs on a separate daemon endpoint; the registry still uses one newline-framed request and response per local connection. The link codec moves to `pi-wire` and the host send queue drops its entry-count cap while keeping its byte budget. `COLLAB_PROTO` 3, capability formats, relay envelopes, and minimum host `18.1.20` are unchanged.

@@ -15,16 +15,16 @@ bun run media:check
 
 `media:capture` builds the actual PWA and pinned collaboration client before capture. It publishes the canonical set only after staging the complete package. `media:check` verifies the binaries, manifest, public-safety rules, and root README references; it does not regenerate media. Both use `packages/collab-client/upstream/UPSTREAM.json` for browser-client provenance, independently of the OMP host baseline.
 
-Source revision: `cbb5759a00a2aedc13bff6700dc4263df8814edd`  
-Pinned client: `v19.4.6` / `e8c09171198f8efaff4aefd54c8ce892a529b742` (`@oh-my-pi/collab-web` 16.3.6)
+Source revision: `7639a30393c92f5c16529e915677896755fcc1be`  
+Pinned client: `v19.8.2` / `e3b95344b3f24c7bbe42c9e482b05419cd337a00` (`@oh-my-pi/collab-web` 16.3.6)
 
 Normalized tool versions:
 
 - Bun 1.4.5
-- TypeScript 7.0.2
+- TypeScript 7.1.2
 - Playwright 1.62.1
 - Chromium 151.0.7922.34
-- FFmpeg 9.1
+- FFmpeg 9.0
 - ffprobe 9.1
 
 The synthetic clock is 2026-08-21T12:10:00.000Z, with locale en-US, timezone UTC, dark color scheme, and reduced motion. Mobile captures use a 390×844 CSS-pixel viewport at DPR 2, producing 780×1688 PNGs.

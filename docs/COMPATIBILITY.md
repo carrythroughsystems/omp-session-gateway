@@ -46,11 +46,11 @@ Qualified attention and lifecycle scope covers the Mac-guest new-generation, for
 
 Stock mainline OMP `>= 18.1.20` ([PR #11908](https://github.com/can1357/oh-my-pi/pull/11908), commit `4999b98bd5`) is the minimum supported OMP version: set `collab.autoStart` ([Operator settings](OMP_INTEGRATION.md#1-operator-settings)) and start participating sessions with plain `omp`.
 
-The engineering host baseline is `v19.4.9` in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json), the qualified host baseline is in the matrix below, and the embedded browser client stays pinned to `v19.4.6` source (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.4.6`) in [`packages/collab-client`](../packages/collab-client/README.md).
+The engineering host baseline is `v19.8.2` in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json). The embedded browser client independently pins `v19.8.2` source (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.8.2`) in [`packages/collab-client`](../packages/collab-client/README.md). The qualified host baseline is in the matrix below.
 
 Under registry v1, the gateway validates only the fields it reads and ignores unknown additive fields ([ADR-028](DECISIONS.md#adr-028--consume-mainline-omp-discovery-and-resolve-capabilities-only-at-launch)); a registry major bump or a changed type on a consumed field requires a gateway update.
 
-Upstream reviews across OMP releases through `v19.4.9` verified that registry v1, the discovery file format and native IPC query contract, the relay envelope layout, and `collab.autoStart` match this contract ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). The embedded client preserves non-UTF-8 byte arrays in bash `details.trace` without rendering shell trace visualizations, and adapts single-message `wait` results from pre-`v18.17.0` OMP hosts.
+Upstream reviews across OMP releases through `v19.8.2` verified that registry v1, the discovery file format and native IPC query contract, `COLLAB_PROTO` 3, the relay envelope layout, and `collab.autoStart` match this contract ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). The embedded client preserves non-UTF-8 byte arrays in bash `details.trace` without rendering shell trace visualizations, and adapts single-message `wait` results from pre-`v18.17.0` OMP hosts.
 
 The [POSIX canary](LIFECYCLE_BRANCH_RESUME.md#daily-upstream-canary) checks the in-place rewinds of current OMP (from 19.4.9) by the ancestry of the next prompt, since OMP 19.7.0 no longer prints a rewind status. OMP 19.2.0 through 19.4.8 rewound into a new session; the canary no longer accepts that.
 
@@ -58,7 +58,7 @@ The daily canary, which installs npm `latest`, passed every Linux stage and ever
 
 From OMP `v19.2.0` through `v19.4.8`, a successful rewind created a new session and rotated the collaboration generation instead of keeping the room open; `v19.4.9` returned to in-place rewinds. The canary's Linux `branch-rewind` failures since `v19.2.1` and Windows `publish` timeouts since `v19.4.2` were harness artifacts fixed in #703; the pull-request canary at `108371f8` (run 47678502596) installed 19.4.6 and passed all eleven Linux stages and every supported Windows stage, with `new-generation`, `fork` and `branch-rewind` the stages Windows skips by design. This source refresh does not qualify the new baseline on any platform.
 
-`v19.4.9` keeps registry v1, discovery, `collab.autoStart` and `COLLAB_PROTO` 3. Its transcript-rewrite restart ([PR #21460](https://github.com/can1357/oh-my-pi/pull/21460), merge `86d4a8e3b1`) and the continue-shortcut (`676fc5fc3c`) and bash-highlight (`30c45fde80`, `e25b7ceb57`) fields are optional additions inside relay payloads; a `fetch-transcript` without the new fields reads as before. No canary run or qualification is recorded for `v19.4.9`.
+The `v19.8.2` [daily canary run 50323146772](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50323146772) passed its Windows lane and failed at Linux `branch-rewind` with the status-line harness. With the ancestry check from #729, the pull-request canary ([run 50344874067](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50344874067)) installed 19.8.2 and passed all eleven Linux stages and every supported Windows stage. The optional registry `inputKind` field and optional relay fields do not require a host upgrade at the `18.1.20` floor; the embedded client still omits the transcript-rewrite request fields ([OMP integration](OMP_INTEGRATION.md#additive-activity-compatibility)).
 
 <!-- release-generate:qualification:start -->
 | Surface | Current contract | Qualification |
@@ -436,6 +436,26 @@ These are developer-workstation observations, not a CI lane or release qualifica
 **Qualified** status. Not established: creation while Tern's session daemon runs with no
 window open, a window showing a remote host's session, and Tern builds older than `0.9.33`
 such as `0.9.30`.
+
+<a id="tern-0960-creation-observation"></a>
+### 2026-12-18 Tern 0.9.60 creation observation
+
+Hand-run probes on one macOS (Apple silicon) developer workstation used Tern `0.9.60`
+(`ce4a63c`) from inside a Tern pane. The exact creation command
+(`tern new tab --json --keep-open --cwd <dir> -- <argv…>`, here a shell exiting `7`) printed
+`{"block", "session", "tab"}` with exit status `0` and empty stderr, and the gateway's receipt
+parser returned a local block ID. `tern inspect --json` then parsed with the gateway's
+inspection parser, which reported the probe command's exit (`commandExited: true`), and
+`tern close <block>` removed the probe tab. The full document of the working window (8 blocks,
+3 OMP panes) parsed as well, and the installed v0.14.0 gateway's `doctor` passed 19/19 checks,
+including `ternAvailable`. `inspect` now also reports each pane's identity chain, attached
+clients, and per-pane `working` and `quiet_ms`; the gateway reads none of them.
+
+These are developer-workstation observations, not a CI lane or release qualification
+([Status vocabulary](#status-vocabulary)); they add no **Tested**, **Supported**, or
+**Qualified** status. Not established: an end-to-end gateway creation request on `0.9.60`,
+creation while Tern's session daemon runs with no window open, and a window showing a remote
+host's session ([#671](https://github.com/carrythroughsystems/omp-session-gateway/issues/671)).
 
 ## Device-cloud allocation observations
 

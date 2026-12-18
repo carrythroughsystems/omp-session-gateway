@@ -965,6 +965,31 @@ published v0.7.6 remains qualified on v18.8.9.
 
 ---
 
+**Engineering baseline update (2026-12-18):** Pin stock OMP and the embedded client
+to `v19.8.2` (`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree
+`2b236c570bc1c391e33288646f71a39cc446f629`). Collab-web remains `16.3.6`;
+pi-wire is `19.8.2`. Keep registry v1, `collab.autoStart`, discovery paths and
+native IPC queries, `COLLAB_PROTO` 3, the relay envelope and the `18.1.20` minimum.
+The optional registry `inputKind` (`approval`, `ask`, `dialog`, or `null`) shipped
+in `v19.4.10` (`49ed580fc3`, `b000b7ce29`; upstream `docs/collab.md`). The pin
+does not make the gateway read it.
+
+`SessionState` gains optional `continueShortcuts` in `v19.4.8`, and optional
+`isCompacting` and `isRetrying` in `v19.4.10` (#22275). That release mirrors plan
+review to writable guests as approval selects (`c19a0ed6d4`) and lets long Ask
+prompts scroll (#22029); `v19.5.1` marks the preselected answer (#22381). The
+embed keeps its explicit **Recommended** label and separate **Send**. Transcript
+file identity and `atRecordStart` are optional since `v19.4.8` (#21460); the
+refreshed browser sends neither. It does not use `DEFAULT_SPOTLIGHT_URL`, dropped
+in `pi-wire` `v19.8.0`.
+
+`v19.4.9` made `/branch` an in-place move again (`cdd6f0de72`), so a rewind keeps
+the instance and generation, and `v19.7.0` removed the rewind status line
+(`fe49390e2d`). The canary proves the rewind from the next prompt's ancestry
+(#729). This engineering pin does not qualify a release.
+
+---
+
 **Engineering baseline update (2026-12-08):** Pin mainline v19.4.9
 (`67e3ac158b31c811b126d7e0e201ce62c60001b7`, tree
 `2f18c79ed3e3985410c01b1e45ffd4fcccab3507`) for issue #715. `scripts/upstream-pins.ts`

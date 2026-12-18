@@ -2,6 +2,7 @@ import type { AssistantMessage, ImageContent, SessionEntry, TextContent, ToolRes
 import type { ReactNode } from "react";
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ActiveTool, ConnectionPhase } from "../../lib/client";
+import { compactionEntryLabel } from "../../lib/compaction";
 import { fmtTokens } from "../../lib/format";
 import type { ToolRenderHost } from "../../tool-render";
 import { Markdown, StreamingMarkdown } from "./Markdown";
@@ -183,6 +184,23 @@ function entryRowEqual(prev: EntryRowProps, next: EntryRowProps): boolean {
 }
 
 const EntryRow = memo(function EntryRow({ entry, results, active, host, suppressAskTool }: EntryRowProps): ReactNode {
+	const compaction = compactionEntryLabel(entry);
+	if (compaction && !(entry.type === "custom_message" && entry.customType === "handoff")) {
+		if (entry.type === "custom_message" && !entry.display) return null;
+		let label = compaction;
+		let title = entry.timestamp;
+		if (entry.type === "compaction") {
+			title = entry.shortSummary ?? entry.summary;
+			const after = entry.tokensAfter === undefined ? "" : ` → ${fmtTokens(entry.tokensAfter)}`;
+			label += ` · ${fmtTokens(entry.tokensBefore)}${after} tokens`;
+			if (entry.warning) label += ` · ${entry.warning}`;
+		}
+		return (
+			<div className="tr-divider" title={title}>
+				<span>{label}</span>
+			</div>
+		);
+	}
 	switch (entry.type) {
 		case "message": {
 			const msg = entry.message;
@@ -234,18 +252,12 @@ const EntryRow = memo(function EntryRow({ entry, results, active, host, suppress
 			return (
 				<Row kind="custom" gutter="" title={entry.timestamp}>
 					<div className="tr-custom">
-						<span className="tr-chip">{entry.customType}</span>
+						<span className="tr-chip">{compaction ?? entry.customType}</span>
 						<MsgContent content={entry.content} />
 					</div>
 				</Row>
 			);
 		}
-		case "compaction":
-			return (
-				<div className="tr-divider" title={entry.shortSummary ?? entry.summary}>
-					<span>context compacted · {fmtTokens(entry.tokensBefore)} tokens</span>
-				</div>
-			);
 		case "branch_summary":
 			return (
 				<div className="tr-divider" title={entry.summary}>

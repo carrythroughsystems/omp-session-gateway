@@ -24,7 +24,7 @@ setDefaultTimeout(2 * HANG_DEADLINE_MS);
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const expectedRuntimeDependencies = [
-  "@oh-my-pi/pi-wire@19.4.6",
+  "@oh-my-pi/pi-wire@19.8.2",
   "agent-base@7.1.4",
   "asn1.js@5.4.1",
   "bn.js@4.12.5",
@@ -162,7 +162,7 @@ test("SPDX namespace, lock digest, and creation time bind reproducibly to releas
   expect(document.packages.map(pkg => `${pkg.name}@${pkg.versionInfo}`)).toEqual([
     `omp-session-gateway@${PRODUCT_VERSION}`,
     "@oh-my-pi/collab-web@16.3.6",
-    "@oh-my-pi/pi-utils (vendored pure helpers)@19.4.6",
+    "@oh-my-pi/pi-utils (vendored pure helpers)@19.8.2",
     "Symbols Nerd Font Mono@v3.5.1",
     "Geist@v1.9.2",
     ...expectedRuntimeDependencies,
@@ -186,6 +186,8 @@ test("SPDX namespace, lock digest, and creation time bind reproducibly to releas
     "packages/utils/src/view-split.ts",
     "packages/utils/src/json.ts",
     "packages/utils/src/format.ts",
+    "packages/utils/src/ansi-escape.ts",
+    "packages/utils/src/edit-input-paths.ts",
   ]);
   for (const source of client.additionalSources) expect(parser?.sourceInfo).toContain(source.sourcePath);
   expect(document.packages.find(pkg => pkg.name === "lucide-react")?.licenseDeclared).toBe("ISC");
