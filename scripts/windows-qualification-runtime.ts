@@ -651,18 +651,29 @@ export function windowsWinrmResult(value: unknown, readOnly: boolean, execution?
   throw error;
 }
 
+export interface WindowsReconnectBounds { readonly windowMs: number; readonly probeMs?: number; readonly retryMs?: number }
+/** Read-only calls to a running guest: at most five probes inside 90 seconds. */
+const WINDOWS_RECONNECT: WindowsReconnectBounds = { windowMs: 90_000 };
+/**
+ * The first transport probe after a reboot waits out shutdown, any update servicing and boot. On
+ * 2026-12-18 one probe, held by the guest going down, spent the whole 90-second budget. Each probe is
+ * therefore capped, and after the backoffs one runs every 30 seconds until the window ends.
+ */
+export const WINDOWS_REBOOT_RECONNECT: WindowsReconnectBounds = { windowMs: 15 * 60_000, probeMs: 120_000, retryMs: 30_000 };
+
 export async function reconnectWindowsTransport<T>(probe: (timeoutMs: number) => Promise<T>,
-  clock: Pick<WindowsRuntime, "now" | "sleep">, execution?: WindowsExecutionContext): Promise<T> {
-  const started = clock.now(), deadline = started + 90_000;
+  clock: Pick<WindowsRuntime, "now" | "sleep">, execution?: WindowsExecutionContext,
+  bounds: WindowsReconnectBounds = WINDOWS_RECONNECT): Promise<T> {
+  const started = clock.now(), deadline = started + bounds.windowMs;
   const delays = [2_000, 4_000, 8_000, 16_000];
   let lastFailure: unknown;
   const remaining = () => {
     try { return Math.min(windowsRemaining(started, deadline, clock.now(), execution),
-      execution === undefined ? Infinity : windowsRemaining(execution.deadline - 90_000, execution.deadline, performance.now(), execution)); }
+      execution === undefined ? Infinity : windowsRemaining(execution.deadline - bounds.windowMs, execution.deadline, performance.now(), execution)); }
     catch (error) { throw lastFailure === undefined ? error : retainWindowsCause(error, lastFailure); }
   };
   for (let attempt = 0; ; attempt += 1) {
-    const budget = remaining();
+    const budget = Math.min(remaining(), bounds.probeMs ?? Infinity);
     let result: T;
     try {
       result = await probe(budget);
@@ -671,7 +682,7 @@ export async function reconnectWindowsTransport<T>(probe: (timeoutMs: number) =>
       lastFailure = error;
       const budget = remaining();
       if (!(error instanceof QualificationFailure) || error.evidence.class !== "infra_transient") throw error;
-      const delay = delays[attempt];
+      const delay = delays[attempt] ?? bounds.retryMs;
       if (delay === undefined || delay >= budget) throw error;
       if (execution === undefined) await clock.sleep(delay);
       else {
@@ -1122,8 +1133,9 @@ if ($exists) {
       if (action === "transport") {
         const admitted = windowsTransportStability(context.transportAdmission) ?? windowsTransportStability(access.transportAdmission);
         if (admitted) {
+          // After admission, transport is the wait for a rebooted (or resumed) guest to answer again.
           const current = await reconnectWindowsTransport(timeoutMs => ps(context, "transport", {}, timeoutMs),
-            { now: performance.now, sleep: Bun.sleep }, context.execution ?? execution);
+            { now: performance.now, sleep: Bun.sleep }, context.execution ?? execution, WINDOWS_REBOOT_RECONNECT);
           return { ...current, ...admitted };
         }
         if (context.allocationDeadline === undefined) throw windowsFailure("helper_failed", "connection", "not_started", {}, context.execution);

@@ -2,7 +2,7 @@ import { expect, spyOn, test, setDefaultTimeout } from "bun:test";
 import { join } from "node:path";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { classifyWindowsCommandFailure, command, reconnectWindowsTransport, reconcileWindowsUpload, windowsUploadStep, windowsWinrmDiagnostic, windowsWinrmResult } from "./windows-qualification-runtime";
+import { classifyWindowsCommandFailure, command, reconnectWindowsTransport, reconcileWindowsUpload, WINDOWS_REBOOT_RECONNECT, windowsUploadStep, windowsWinrmDiagnostic, windowsWinrmResult, type WindowsReconnectBounds } from "./windows-qualification-runtime";
 import { QualificationFailure, privateQualificationFailureDiagnostic, normalizeQualificationFailures } from "./qualification-failure";
 import type { WindowsContext, WindowsTransportProbe } from "./windows-stable-qualification";
 import { assertWindowsAllocation, windowsFailure, windowsRemaining } from "./windows-stable-qualification";
@@ -568,6 +568,33 @@ test("reconnect accounts for command time in its 90-second budget", async () => 
   expect(budgets).toEqual([90_000, 28_000]);
   expect(sleeps).toEqual([2_000]);
   expect(now).toBe(90_000);
+});
+test("a reboot that outlasts the 90-second budget gets capped probes and 30-second retries in its own window", async () => {
+  // 2026-12-18: after the reboot, the guest going down held the first probe for the whole budget.
+  const reboot = async (bounds?: WindowsReconnectBounds, answersAt = 240_000) => {
+    let now = 0; const budgets: number[] = [], sleeps: number[] = [];
+    const clock = { now: () => now, sleep: async (ms: number) => { sleeps.push(ms); now += ms; } };
+    const result = await reconnectWindowsTransport(async budget => {
+      budgets.push(budget);
+      if (budgets.length === 1) { now += budget; return windowsWinrmResult(transportResult("read_timeout"), true); }
+      now += 1_000;
+      if (now < answersAt) return windowsWinrmResult(transportResult("connection_reset"), true);
+      return { answeredAt: now };
+    }, clock, undefined, bounds).catch((error: unknown) => error);
+    return { result, budgets, sleeps, now };
+  };
+  const transient = await reboot();
+  expect(transient.result).toBeInstanceOf(QualificationFailure);
+  expect((transient.result as QualificationFailure).evidence.reason).toBe("deadline_exceeded");
+  expect(transient.budgets).toEqual([90_000]);
+  const rebooted = await reboot(WINDOWS_REBOOT_RECONNECT);
+  expect(rebooted.result).toEqual({ answeredAt: 247_000 });
+  expect(rebooted.budgets[0]).toBe(120_000);
+  expect(rebooted.sleeps).toEqual([2_000, 4_000, 8_000, 16_000, 30_000, 30_000, 30_000]);
+  const silent = await reboot(WINDOWS_REBOOT_RECONNECT, Infinity);
+  expect(silent.result).toBeInstanceOf(QualificationFailure);
+  expect(silent.now).toBeLessThanOrEqual(15 * 60_000);
+  expect(silent.budgets.every(budget => budget <= 120_000)).toBe(true);
 });
 test("493 R2 reconnect refuses success exactly at its deadline", async () => {
   let now = 0;

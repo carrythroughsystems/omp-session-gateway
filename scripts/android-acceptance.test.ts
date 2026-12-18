@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { AndroidTailnetRecoveryError, requireAndroidAcceptanceTailnetRecovery, withAndroidAcceptanceRestoration } from "./android-acceptance.ts";
+import { AndroidTailnetRecoveryError, airplaneOutage, requireAndroidAcceptanceTailnetRecovery, withAndroidAcceptanceRestoration } from "./android-acceptance.ts";
 import { AndroidAdbError, parseAndroidVpnNetwork, type AndroidAdbCommand } from "./android-device.ts";
 
 const WIFI = "  NetworkAgentInfo{network{436} ni{WIFI CONNECTED extra: } lastValidated}\n";
@@ -154,6 +154,41 @@ function radios() {
   return { state, network, calls, command };
 }
 
+// 2026-12-18: leaving Airplane mode with mobile data on let Play Services reconnect over mobile data; once
+// Wi-Fi was the default network again, that push socket held every push of the Push lane that followed.
+test("the airplane cycle returns mobile data only after Wi-Fi validates, then restores the baseline", async () => {
+  const state = { airplane: false, wifi: true, mobile: true };
+  const events: string[] = [];
+  const command: AndroidAdbCommand = async (...args) => {
+    const call = args.join(" ");
+    if (args.includes("settings")) {
+      const key = args.at(-1);
+      const value = key === "wifi_on" ? state.wifi : key === "mobile_data" ? state.mobile : key === "airplane_mode_on" ? state.airplane : undefined;
+      return value === undefined ? "null" : value ? "1" : "0";
+    }
+    if (call === "shell dumpsys connectivity") {
+      const validated = state.wifi && !state.airplane;
+      if (validated) events.push("wifi validated");
+      return `Current Networks:\n${validated ? WIFI : ""}Network Requests:\n`;
+    }
+    if (args.includes("airplane-mode")) {
+      state.airplane = args.at(-1) === "enable";
+      if (!state.airplane) expect(state.mobile).toBe(false);
+    }
+    if (args.includes("wifi")) state.wifi = args.at(-1) === "enable";
+    if (args.includes("data")) {
+      state.mobile = args.at(-1) === "enable";
+      if (state.mobile) expect(events.at(-1)).toBe("wifi validated");
+    }
+    events.push(call);
+    return "";
+  };
+  let during: typeof state | undefined;
+  expect(await airplaneOutage(command, async () => { during = { ...state }; return true; }, () => 42))
+    .toEqual({ outageBanner: true, leavingAt: 42 });
+  expect(during).toEqual({ airplane: true, wifi: false, mobile: false });
+  expect(state).toEqual({ airplane: false, wifi: true, mobile: true });
+});
 test("configured-origin reachability refuses DNS/loss after both probes fail, before acceptance or radio effects", async () => {
   for (const output of ["ping: unknown host gateway-fixture.invalid", "1 packets transmitted, 0 received, 100% packet loss"]) {
     const device = radios();
