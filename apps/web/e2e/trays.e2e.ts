@@ -503,6 +503,27 @@ test("the request tray labels live kind changes without nudging for another dial
   } finally { await page.close(); await fixture.stop(); }
 });
 
+test("an approval that takes the opened dialog's place keeps the tray on that request", async ({ page, context }) => {
+  const key = randomBytes(32);
+  const fixture = await startDashboardFixture([{ ...GATEWAY_WAITING, inputKind: "dialog" }], { roomKey: key });
+  try {
+    await installSyntheticProductFixture(context, key, { answerRequests: true });
+    await page.goto(fixture.origin);
+    await page.locator(".action-request").click();
+    const tray = page.locator("#tray");
+    await expect(tray).toHaveAccessibleName(`Other dialog · ${GATEWAY_WAITING.title}`);
+    await expect(page.locator(".sh-ask-send")).toBeEnabled();
+    // The registry renews the request ID on escalation without an inputRequired=false sample.
+    fixture.upsert({ ...GATEWAY_WAITING, inputKind: "approval", ask: { ...GATEWAY_WAITING.ask!, requestId: "gateway-approval-request-01" } });
+    await expect(tray).toHaveAccessibleName(`Approval · ${GATEWAY_WAITING.title}`);
+    await expect(tray).toHaveAttribute("data-tone", "attention");
+    await expect(page.locator(".triage-copy")).not.toContainText("Answered");
+    fixture.upsert(GATEWAY_WORKING);
+    await expect(page.locator(".triage-copy")).toHaveText("Answered — all clear · 1 live");
+    await assertPrivate(page, fixture);
+  } finally { await page.close(); await fixture.stop(); }
+});
+
 test("Hold does not park an answered request while its successor launch is pending", async ({ page, context }) => {
   const key = randomBytes(32);
   const fixture = await startDashboardFixture([GATEWAY_WAITING, RELEASE_WAITING], { roomKey: key });

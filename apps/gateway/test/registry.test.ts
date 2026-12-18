@@ -140,6 +140,29 @@ describe("SessionRegistry", () => {
     expect(events.map(event => event.type === "session_upsert" && event.session.inputKind)).toEqual(["dialog", kind, "dialog"]);
   });
 
+  test("leaving a dialog for an unreported kind renews the request, so an earlier clear cannot match it", () => {
+    const clock = new FakeClock();
+    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10, clock });
+    const sample = (inputKind?: "dialog" | "approval") => {
+      registry.reconcile({
+        observed: [observedSession(1, { inputRequired: true, ...(inputKind === undefined ? {} : { inputKind }) })],
+        retained: new Set(),
+      });
+      return registry.snapshot().sessions[0]!.ask!;
+    };
+    const approval = sample("approval");
+    clock.advance(1_000);
+    expect(sample("dialog")).toEqual(approval);
+    clock.advance(1_000);
+    const unreported = sample();
+    expect(unreported.requestId).not.toBe(approval.requestId);
+    clock.advance(1_000);
+    expect(sample("approval")).toEqual(unreported);
+    const instanceId = observedSession().instanceId;
+    expect(registry.authorizeLaunch(instanceId, 1, "control", approval.requestId).status).toBe("request_mismatch");
+    expect(registry.authorizeLaunch(instanceId, 1, "control", unreported.requestId).status).toBe("ok");
+  });
+
   test("creates stable legacy attention identity and replaces it after authoritative clear", () => {
     const clock = new FakeClock();
     const requestIds = ["attention-request-000001", "attention-request-000002"];

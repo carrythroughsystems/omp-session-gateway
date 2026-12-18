@@ -64,7 +64,7 @@ The home gateway persists one `detailLevel` per browser subscription endpoint in
 
 ## Notification lifecycle
 
-When does the gateway send or clear an attention notification, and how is delivery paced? Each accepted `false → true` `inputRequired` edge mints a fresh opaque `requestId` and daemon receipt timestamp (`ask.since`). A `dialog → approval` or `dialog → ask` change also renews both even if `inputRequired` stays true. Holds and launches for the previous ID cannot apply to the replacement. Other consecutive `true` observations, including a return to `dialog`, keep the identity.
+When does the gateway send or clear an attention notification, and how is delivery paced? Each accepted `false → true` `inputRequired` edge mints a fresh opaque `requestId` and daemon receipt timestamp (`ask.since`). Leaving `dialog` for any other kind (an approval, a question, or an unreported kind) also renews both even if `inputRequired` stays true. Holds, launches and clears for the previous ID cannot apply to the replacement, and an open request tray follows the replacement instead of reporting an answer. Other consecutive `true` observations, including a return to `dialog`, keep the identity.
 
 An **alertable request** is waiting, **Control**-capable and either an approval, a question or of unknown kind. Unknown includes older hosts and unrecognized OMP strings. Other dialogs still count in **Needs you**, support **Hold for desk** and block **All clear**, but never trigger a push, app badge or **Next ask** nudge. A return to `dialog` clears a previously displayed alert without removing the card.
 

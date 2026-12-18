@@ -201,10 +201,10 @@ export class SessionRegistry {
       existing.immutableIdentity === projected.immutableIdentity;
     let metadata = projected.metadata;
     if (metadata.inputRequired) {
-      // An approval or question can preempt a picker without a false sample between them.
-      // Never let the picker's hold or launch target that new request.
-      const escalated = existing?.metadata.inputKind === "dialog" &&
-        (metadata.inputKind === "approval" || metadata.inputKind === "ask");
+      // An approval, a question or an unreported kind can take a picker's place without a false
+      // sample between them. That is a new alertable request: never let the picker's hold or
+      // launch target it, and never let a clear sent for an earlier alert match it.
+      const escalated = existing?.metadata.inputKind === "dialog" && metadata.inputKind !== "dialog";
       const preservedAsk = continues && !escalated ? existing.metadata.ask : undefined;
       const requestId = preservedAsk?.requestId ?? this.#requestIdFactory();
       if (!REQUEST_ID_PATTERN.test(requestId)) throw new Error("invalid attention request ID");

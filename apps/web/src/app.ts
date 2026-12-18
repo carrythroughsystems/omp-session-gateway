@@ -195,7 +195,8 @@ interface DashboardSnapshot {
 
 interface ActiveCollabShell extends SessionRef {
   readonly scope: SourceKey | "all";
-  readonly openedRequestId?: string;
+  /** Follows a same-session replacement (an escalation renews the ID); a change otherwise means answered. */
+  openedRequestId?: string;
   readonly mode: LaunchMode;
   presentation: LaunchPresentation;
   readonly connectionChip: HTMLElement;
@@ -3053,6 +3054,13 @@ function reconcileActiveCollabShell(): void {
     return;
   }
   if (shell.openedRequestId === undefined) return;
+  // An approval or question can take the opened picker's place with a new request ID while the
+  // same session keeps waiting and the client still shows a request nobody answered. That is not
+  // an answer: follow the replacement. After an answer, a new ID is the next request.
+  if (current.inputRequired && current.ask !== undefined && shell.latestEmbedState?.requestPending === true) {
+    shell.openedRequestId = current.ask.requestId;
+    return;
+  }
 
   shell.answerShown = true;
   const waiting = orderedWaitingSessions(shell.scope);
