@@ -912,5 +912,13 @@
       "Android": "Pixel 8 Pro, Android 17, Chrome 159.0.8154.58; TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 158.0.8127.44)",
       "iPhone and iPad": "TestingBot, tunnel 4.9: iPhone 17 Pro Max (26.6, safari 26.6.1); TestingBot, tunnel 4.9: iPad (9th generation) (26.6, safari 26.6)"
     }
+  },
+  "publication": {
+    "tag": "v0.15.0",
+    "sourceCommit": "811fdfb58f92d8d0ebd03090022294973fc7a484",
+    "archiveSha256": "f0368ec16aa1c43c0ba5358a8f9d96e3c0e516953c410b7e1647e6676949d62c",
+    "runUrl": "https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50400711249",
+    "releaseUrl": "https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.15.0",
+    "publishedAt": "2026-12-18T22:25:12Z"
   }
 }
