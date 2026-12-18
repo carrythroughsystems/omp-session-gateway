@@ -6,14 +6,29 @@ The format is based on Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
-## [v0.14.1] — 2026-12-08
+## [v0.15.0] — 2026-12-18
 
-This release uses stock OMP v19.4.9 as its engineering baseline. The 1 changelog entry below records the changes since v0.14.0. Historical receipts do not qualify these bytes.
+This release uses stock OMP v19.8.2 as its engineering baseline. The 5 changelog entries below record the changes since v0.14.0. Historical receipts do not qualify these bytes.
+
+### Added
+
+- Session cards and trays show **Approval**, **Question**, or **Other dialog** when OMP
+  reports the request kind.
+
+### Changed
+
+- Background alerts and app badges cover approvals (including plan reviews) and questions.
+  Other dialogs stay in **Needs you** without a push. Older hosts and requests of unknown
+  kind keep the previous alert behavior.
+- Refresh the stock OMP baseline and embedded browser client to 19.8.2. Long prompts scroll,
+  and the browser marks preselected choices while keeping Send explicit.
 
 ### Fixed
 
 - Name a failed required check on a release-driver pull request in the driver's idle detail and post
   it once to the tracking issue, instead of waiting silently for a rerun nobody was told to start.
+- Prove an upstream canary rewind from the ancestry of the next prompt instead of the terminal
+  status line that OMP 19.7.0 removed, which had failed the Linux canary on every newer release.
 
 ## [v0.14.0] — 2026-12-06
 

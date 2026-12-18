@@ -28,6 +28,15 @@ This does not establish a candidate, qualification, signed publication, or
 installed-byte smoke for the new pin.
 
 <!-- release-generate:current:start -->
+## v0.15.0 preparation — not yet qualified or published
+
+**Prepared:** 2026-12-18. This release uses stock OMP v19.8.2 as its engineering baseline. The 5 changelog entries below record the changes since v0.14.0. Historical receipts do not qualify these bytes.
+
+- Planned qualification: Debian 13 x86-64; macOS 27.0 (26A428) arm64 in a Virtualization.framework guest (VirtualMac2,1, ADR-033); a disposable Windows Server 2025 host (the Administrator lifecycle and a fresh standard-user install); Chrome on the physical Pixel 10 Pro, including its background-Push lane; and real iPhone, iPad, and Galaxy devices in TestingBot's cloud. Every lane must pass against these exact signed bytes before stable promotion; the plan is not evidence.
+
+Published v0.14.0 remains the predecessor and current stable. The planned candidate tag is `v0.15.0-prealpha.1`; no qualification or publication is claimed. The stable lock stays unchanged until approval.
+<!-- release-generate:current:end -->
+
 ## v0.14.1 preparation — not yet qualified or published
 
 **Prepared:** 2026-12-08. This release uses stock OMP v19.4.9 as its engineering baseline. The 1 changelog entry below records the changes since v0.14.0. Historical receipts do not qualify these bytes.
@@ -35,7 +44,6 @@ installed-byte smoke for the new pin.
 - Planned qualification: Debian 13 x86-64; macOS 27.0 (26A428) arm64 in a Virtualization.framework guest (VirtualMac2,1, ADR-033); a disposable Windows Server 2025 host (the Administrator lifecycle and a fresh standard-user install); Chrome on the physical Pixel 10 Pro, including its background-Push lane; and real iPhone, iPad, and Galaxy devices in TestingBot's cloud. Every lane must pass against these exact signed bytes before stable promotion; the plan is not evidence.
 
 Published v0.14.0 remains the predecessor and current stable. The planned candidate tag is `v0.14.1-prealpha.1`; no qualification or publication is claimed. The stable lock stays unchanged until approval.
-<!-- release-generate:current:end -->
 
 ## Mainline v0.14.0 — published stable
 
