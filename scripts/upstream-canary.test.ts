@@ -9,7 +9,7 @@ import {
   canarySummary,
   CANARY_STAGES,
   hasCanaryPrompt,
-  hasRewindConfirmation,
+  promptContinuesWithout,
   isSupportedOmpVersion,
   parseCanaryArgs,
   parseCanarySummary,
@@ -280,28 +280,39 @@ describe("lifecycle evidence", () => {
     ], marker)).toBe(false);
   });
 
-  test("distinguishes complete rewind statuses and reads the new session's dropped turn count", () => {
-    for (const [status, droppedTurns] of [
-      ["Rewound to selected point", 0], ["Rewound 1 turn", 1], ["Rewound 2 turns", 2], ["Rewound 10 turns", 10],
-      ["✓ Rewound 100 turns", 100], ["✔ Rewound to selected point", 0],
-    ] as const) {
-      expect(hasRewindConfirmation(`header\n  ${status}  \nfooter`)).toEqual({ kind: "in-place" });
-      expect(hasRewindConfirmation(`header\n  ${status} in a new session  \nfooter`)).toEqual({ kind: "new-session", droppedTurns });
-    }
-  });
+  describe("rewound prompt ancestry", () => {
+    const prompt = (id: string, parentId: string | null, text: string) =>
+      ({ type: "message", id, parentId, timestamp: "2026-12-18T00:00:00.000Z", message: { role: "user", content: [{ type: "text", text }] } });
+    const reply = (id: string, parentId: string) =>
+      ({ type: "message", id, parentId, timestamp: "2026-12-18T00:00:00.000Z", message: { role: "assistant", content: [] } });
+    // An in-place rewind keeps the dropped turn as a sibling branch in the replicated transcript.
+    const rewound = [
+      prompt("e1", null, "earlier"), reply("r1", "e1"),
+      prompt("l1", "r1", "later"), reply("r2", "l1"),
+      prompt("s1", "r1", "resume"),
+    ];
 
-  test("rejects incomplete, malformed, or unsuccessful rewind statuses", () => {
-    for (const status of [
-      "Rewound 0 turns", "Rewound 01 turns", "Rewound 1 turns", "Rewound 2 turn",
-      "Rewound -1 turn", "Rewound 1.5 turns", "selected: Rewound 2 turns",
-      "Rewound 2 turns failed", "Rewound 2 turns?", "Rewind undone",
-      "Already at this point", "selected: Rewound to selected point",
-      "Rewound to selected point failed", "Rewound to selected point?", "Rewound to selected point in history",
-      "Rewound 0 turns in a new session", "Rewound 2 turns in a new session?",
-      "Rewound to selected point in a new session failed", "selected: Rewound 1 turn in a new session",
-    ]) {
-      expect(hasRewindConfirmation(status)).toBeUndefined();
-    }
+    test("accepts a resumed prompt whose branch leaves the dropped prompt behind", () => {
+      expect(promptContinuesWithout(rewound, "resume", "later")).toBe(true);
+      // Stepping past the earlier prompt as well is still a rewind past the later one.
+      expect(promptContinuesWithout([...rewound.slice(0, 4), prompt("s1", null, "resume")], "resume", "later")).toBe(true);
+    });
+
+    test("rejects a prompt that still continues the dropped turn", () => {
+      // The rewind never happened: the resumed prompt follows the later turn.
+      expect(promptContinuesWithout([...rewound.slice(0, 4), prompt("s1", "r2", "resume")], "resume", "later")).toBe(false);
+      expect(promptContinuesWithout(rewound, "resume", "earlier")).toBe(false);
+    });
+
+    test("proves nothing from a broken, cyclic, or ambiguous chain", () => {
+      expect(promptContinuesWithout(rewound.filter(entry => entry.id !== "r1"), "resume", "later")).toBe(false);
+      expect(promptContinuesWithout([prompt("a", "b", "resume"), reply("b", "a")], "resume", "later")).toBe(false);
+      expect(promptContinuesWithout([...rewound, prompt("s2", "r1", "resume")], "resume", "later")).toBe(false);
+      expect(promptContinuesWithout(rewound, "missing", "later")).toBe(false);
+      const { parentId: _unlinked, ...orphan } = prompt("s1", null, "resume");
+      expect(promptContinuesWithout([...rewound.slice(0, 4), orphan], "resume", "later")).toBe(false);
+      expect(promptContinuesWithout([...rewound.slice(0, 4), { ...prompt("s1", null, "resume"), parentId: 7 }], "resume", "later")).toBe(false);
+    });
   });
 });
 
