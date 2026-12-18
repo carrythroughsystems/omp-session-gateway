@@ -19,6 +19,7 @@ import {
   type BrowserPushSubscription,
   type ClientConfigResponse,
   type FleetSource,
+  type InputKind,
   type LaunchMode,
   type LaunchRequest,
   type LaunchResponse,
@@ -32,6 +33,7 @@ import {
   type PushSubscriptionResponse,
   type PushDetailLevel,
   type PushUnsubscribeRequest,
+  type SessionAskMetadata,
   type SessionEvent,
   type SessionListResponse,
   type SessionMetadata,
@@ -337,6 +339,10 @@ function parseOmpHostModel(value: unknown): { provider: string; id: string } | u
   return { provider, id };
 }
 
+function isInputKind(value: unknown): value is InputKind {
+  return value === "approval" || value === "ask" || value === "dialog";
+}
+
 /** One host's `snapshot` payload. Upstream bounds every free-form string to 1024 characters. */
 export function parseOmpHostSnapshot(value: unknown): OmpHostSnapshot {
   const record = requireRecord(value);
@@ -359,6 +365,9 @@ export function parseOmpHostSnapshot(value: unknown): OmpHostSnapshot {
     throw new ProtocolValidationError();
   }
   if (record.access !== "view" && record.access !== "control") throw new ProtocolValidationError();
+  if (record.inputKind !== undefined && record.inputKind !== null && typeof record.inputKind !== "string") {
+    throw new ProtocolValidationError();
+  }
   if (record.busy !== undefined && record.busy !== null && typeof record.busy !== "boolean") {
     throw new ProtocolValidationError();
   }
@@ -375,6 +384,7 @@ export function parseOmpHostSnapshot(value: unknown): OmpHostSnapshot {
     participants: requireInteger(record.participants, 0),
     relayConnected: record.relayConnected,
     inputRequired: record.inputRequired,
+    ...(isInputKind(record.inputKind) ? { inputKind: record.inputKind } : {}),
     access: record.access,
     ...(typeof record.busy === "boolean" ? { busy: record.busy } : {}),
     ...(sessionName === undefined || sessionName === "" ? {} : { sessionName }),
@@ -432,6 +442,7 @@ export function observedSessionFromSnapshot(snapshot: OmpHostSnapshot): Observed
     startedAt: new Date(snapshot.startedAt).toISOString(),
     canControl: snapshot.access === "control",
     inputRequired: snapshot.inputRequired,
+    ...(snapshot.inputRequired && snapshot.inputKind !== undefined ? { inputKind: snapshot.inputKind } : {}),
     ...(snapshot.busy === undefined ? {} : { busy: snapshot.busy }),
     ...(title === undefined || title === "" ? {} : { title }),
     ...(cwdLabel === undefined || cwdLabel === "" ? {} : { cwdLabel }),
@@ -669,7 +680,7 @@ function parseSessionMetadata(value: unknown): SessionMetadata {
   requireExactKeys(
     record,
     ["instanceId", "generation", "startedAt", "lastSeenAt", "canView", "canControl"],
-    ["title", "cwdLabel", "model", "inputRequired", "ask", "busy", "qualificationPushAlias"],
+    ["title", "cwdLabel", "model", "inputRequired", "inputKind", "ask", "busy", "qualificationPushAlias"],
   );
   if (
     typeof record.canView !== "boolean" ||
@@ -697,6 +708,11 @@ function parseSessionMetadata(value: unknown): SessionMetadata {
     };
   }
   const inputRequired = record.inputRequired ?? false;
+  let inputKind: InputKind | undefined;
+  if (Object.hasOwn(record, "inputKind")) {
+    if (!inputRequired || !isInputKind(record.inputKind)) throw new ProtocolValidationError();
+    inputKind = record.inputKind;
+  }
   if ((inputRequired && ask === undefined) || (!inputRequired && ask !== undefined)) {
     throw new ProtocolValidationError();
   }
@@ -713,6 +729,7 @@ function parseSessionMetadata(value: unknown): SessionMetadata {
     canView: record.canView,
     canControl: record.canControl,
     inputRequired,
+    ...(inputKind === undefined ? {} : { inputKind }),
     ...(record.busy === undefined ? {} : { busy: record.busy as boolean }),
     ...(ask === undefined ? {} : { ask }),
     ...(qualificationPushAlias === undefined ? {} : { qualificationPushAlias }),
@@ -972,10 +989,16 @@ export function sessionMetadataFromObserved(
       canView: true,
       canControl: input.canControl,
       inputRequired: input.inputRequired,
+      ...(input.inputRequired && input.inputKind !== undefined ? { inputKind: input.inputKind } : {}),
       ...(input.busy === undefined ? {} : { busy: input.busy }),
     },
     immutableIdentity: `${input.pid}\0${input.sessionId}\0${input.startedAt}`,
   };
+}
+
+/** Shared by Push v2, fleet projection and foreground reconciliation. Unknown kinds retain legacy alerts. */
+export function hasAlertableAsk(session: SessionMetadata): session is SessionMetadata & { readonly ask: SessionAskMetadata } {
+  return session.inputRequired && session.canControl && session.inputKind !== "dialog" && session.ask !== undefined;
 }
 
 // Fleet notifications (ADR-048). Every parser is exact: unknown keys, other versions, and

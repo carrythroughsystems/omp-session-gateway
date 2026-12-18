@@ -77,6 +77,9 @@
           "inputRequired": {
             "type": "boolean"
           },
+          "inputKind": {
+            "enum": ["approval", "ask", "dialog"]
+          },
           "busy": {
             "type": "boolean"
           },
@@ -110,7 +113,7 @@
         },
         "if": { "properties": { "inputRequired": { "const": true } } },
         "then": { "properties": { "ask": true }, "required": ["ask"] },
-        "else": { "properties": { "ask": false, "qualificationPushAlias": false } }
+        "else": { "properties": { "ask": false, "inputKind": false, "qualificationPushAlias": false } }
       }
     }
   }

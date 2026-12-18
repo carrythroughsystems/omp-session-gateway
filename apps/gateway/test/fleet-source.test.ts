@@ -289,6 +289,22 @@ describe("fleet source grant and authorization boundaries", () => {
 });
 
 describe("fleet source feed projection and lifecycle", () => {
+  test("a dialog stays in the feed without a request ID before and after a question", async () => {
+    const f = await fixture(); await f.create();
+    const sample = (inputKind: "ask" | "dialog") => f.registry.reconcile({ observed: [session({ inputKind })], retained: new Set() });
+    sample("dialog");
+    const stream = reader(await f.feed());
+    const identity = { instanceId: "fleet-source-instance-000001", generation: 3 };
+    const snapshot = await event(stream);
+    expect(snapshot.type === "snapshot" && snapshot.sessions).toEqual([identity]);
+    sample("ask");
+    const requestId = f.registry.snapshot().sessions[0]!.ask!.requestId;
+    expect(await event(stream)).toEqual({ version: 1, type: "upsert", session: { ...identity, requestId } });
+    sample("dialog");
+    expect(await event(stream)).toEqual({ version: 1, type: "upsert", session: identity });
+    await stream.cancel();
+  });
+
   test("projects only identifiers and actionable Control request IDs, never forbidden-field canaries", async () => {
     const f = await fixture(); await f.create();
     f.registry.reconcile({ observed: [session(), session({ instanceId: "fleet-view-only-000002", canControl: false }),

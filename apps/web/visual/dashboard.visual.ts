@@ -105,9 +105,9 @@ for (const state of VISUAL_STATES) {
     const authority = process.env.OMP_VISUAL_AUDIT_PIPE === undefined ? undefined
       : await readSyntheticAuditAuthority(process.env.OMP_VISUAL_AUDIT_PIPE);
     const roomKey = authority === undefined ? randomBytes(32) : Buffer.from(authority.encodedRoomKey, "base64url");
-    const waiting = metadataOnly(GATEWAY_WAITING);
+    const waiting = metadataOnly({ ...GATEWAY_WAITING, inputKind: "ask" });
     const sessions = state === "directory-empty" ? [] : state === "directory-needs-you" || state === "collab-control-ask"
-      ? [waiting, metadataOnly(RELEASE_WAITING), ...INITIAL_SESSIONS.slice(1)]
+      ? [waiting, metadataOnly({ ...RELEASE_WAITING, inputKind: "approval" }), ...INITIAL_SESSIONS.slice(1)]
       : [...INITIAL_SESSIONS];
     const fixture = await startDashboardFixture(sessions, {
       roomKey,
@@ -162,6 +162,8 @@ for (const state of VISUAL_STATES) {
         if (await page.locator(".working-row").count() !== 3 || await page.locator(".queue-row").count() !== 1 ||
           await page.locator(".queue-hero h2").textContent() !== GATEWAY_WAITING.title) throw new Error("visual state: attention ordering mismatch");
         if (!(await page.locator(".queue-hero .ask-preview").textContent())?.startsWith("Waiting for your input")) throw new Error("visual state: directory preview present");
+        if (await page.locator(".queue-hero .input-kind").textContent() !== "Question" ||
+          await page.locator(".queue-row .input-kind").textContent() !== "Approval") throw new Error("visual state: missing request kind");
       } else if (state === "collab-view" || state === "collab-control-ask") {
         await page.locator(state === "collab-view" ? ".working-row" : ".action-request").first().click();
         await page.locator('.conn-chip[data-state="connected"][data-compact="true"]').waitFor();

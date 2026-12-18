@@ -48,7 +48,10 @@ Source-bound `localStorage` records for removed or origin-rebound hosts are prun
 
 Activation deletes older `omp-sessions-shell-*` caches and calls `clients.claim()` without navigating open windows; idle pages reload themselves after 1 second ([Shell updates and caching](../../docs/ARCHITECTURE.md#shell-updates-and-caching)). Runtime assets are strictly first-party, with no remote fonts, analytics, third-party scripts, or CDNs.
 
-Web Push shows input requests and clears the matching notices. An attention tap revalidates the exact
+Cards and request trays show **Approval**, **Question** or **Other dialog** when the host reports a kind.
+Web Push and the app badge cover writable approvals (including plan reviews), questions and unknown
+kinds. Other dialogs stay in the queue without a push; older fleet sources may still alert for them.
+When an alert no longer applies, the worker clears its matching notice. A tap revalidates the exact
 request before opening **Control**; unrecognized notification data only focuses or opens the app
 ([Notification lifecycle and taps](../../docs/ATTENTION_SPEC.md#notification-lifecycle)).
 

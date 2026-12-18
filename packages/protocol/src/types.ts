@@ -125,6 +125,9 @@ export interface OmpHostModel {
   readonly id: string;
 }
 
+/** Highest-priority pending input reported by OMP. Older hosts report only inputRequired. */
+export type InputKind = "approval" | "ask" | "dialog";
+
 /** One `snapshot` answer from a live OMP host. Metadata only, by upstream's contract. */
 export interface OmpHostSnapshot {
   readonly instanceId: string;
@@ -138,6 +141,7 @@ export interface OmpHostSnapshot {
   readonly participants: number;
   readonly relayConnected: boolean;
   readonly inputRequired: boolean;
+  readonly inputKind?: InputKind;
   /** Omitted means the host does not report activity; never infer idle from omission. */
   readonly busy?: boolean;
   readonly access: LaunchMode;
@@ -169,6 +173,7 @@ export interface ObservedSessionInput {
   readonly startedAt: string;
   readonly canControl: boolean;
   readonly inputRequired: boolean;
+  readonly inputKind?: InputKind;
   /** Omitted means activity is unknown, not idle. */
   readonly busy?: boolean;
 }
@@ -194,6 +199,7 @@ export interface SessionMetadata {
   readonly canView: boolean;
   readonly canControl: boolean;
   readonly inputRequired: boolean;
+  readonly inputKind?: InputKind;
   readonly busy?: boolean;
   readonly ask?: SessionAskMetadata;
 }
@@ -356,7 +362,7 @@ export interface FleetSequence {
   readonly n: number;
 }
 
-/** Known pending Control-capable asks across the recipient's sources; incomplete when any is not current. */
+/** Known alertable asks across the recipient's sources; incomplete when any is not current. */
 export interface FleetBadge {
   readonly count: number;
   readonly complete: boolean;
@@ -487,7 +493,7 @@ export interface SourceGrantResponse {
 export interface FleetFeedSession {
   readonly instanceId: string;
   readonly generation: number;
-  /** Present exactly when the session is Control-capable and waiting for input. */
+  /** Present only for alertable asks. Older sources include all Control-capable requests. */
   readonly requestId?: string;
 }
 

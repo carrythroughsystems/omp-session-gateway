@@ -3,7 +3,7 @@ import { join } from "node:path";
 import {
   MAX_COORDINATOR_FLEET_GRANTS, MAX_FLEET_FEED_EVENT_BYTES, MAX_FLEET_OUTSTANDING_ASKS,
   MAX_SESSIONS, fleetGrantVerifier, fleetOwnerDigest, fleetSessionSuffix, fleetSourceBinding,
-  newFleetGrantSecret, parseClientConfigResponse, parseFleetBearer, parseFleetFeedEvent, parseFleetOrigin,
+  hasAlertableAsk, newFleetGrantSecret, parseClientConfigResponse, parseFleetBearer, parseFleetFeedEvent, parseFleetOrigin,
   parseFleetGrantCreateResponse, parseFleetPushMessage, parseFleetRecipientResponse,
   parseFleetStatusResponse, parseSourceGrantResponse,
   type FleetFeedEvent, type FleetFeedSession, type FleetPendingAsk, type FleetPushMessage,
@@ -574,8 +574,10 @@ export class FleetCoordinator {
     await this.#reconcile();
   }
   #pending(recipient: Recipient): FleetPendingAsk[] {
-    const asks: FleetPendingAsk[] = this.#registry.snapshot().sessions.flatMap(session => session.inputRequired && session.canControl && session.ask !== undefined ?
-      [{ instanceId: session.instanceId, generation: session.generation, requestId: session.ask.requestId }] : []);
+    const asks: FleetPendingAsk[] = [];
+    for (const session of this.#registry.snapshot().sessions) {
+      if (hasAlertableAsk(session)) asks.push({ instanceId: session.instanceId, generation: session.generation, requestId: session.ask.requestId });
+    }
     for (const id of recipient.sources) {
       const known = this.#known(recipient.owner, id), source = this.#bindings.get(id);
       if (source === undefined || this.#grant(recipient.owner, id) === undefined ||

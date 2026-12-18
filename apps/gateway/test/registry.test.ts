@@ -117,7 +117,30 @@ describe("SessionRegistry", () => {
     expect(registry.authorizeLaunch("registry-instance-0001", 1, "view")).toEqual({ status: "ok", session: metadata });
   });
 
-  test("creates stable attention identity and replaces it only after authoritative clear", () => {
+  test.each(["approval", "ask"] as const)("dialog to %s invalidates the old request; returning to dialog preserves the new one", kind => {
+    const clock = new FakeClock();
+    const registry = new SessionRegistry({ ttlSeconds: 35, maxSessions: 10, clock });
+    const events: SessionEvent[] = [];
+    registry.subscribe(event => events.push(event));
+    const sample = (inputKind: "dialog" | "approval" | "ask") => {
+      registry.reconcile({ observed: [observedSession(1, { inputRequired: true, inputKind })], retained: new Set() });
+      return registry.snapshot().sessions[0]!.ask!;
+    };
+    const dialog = sample("dialog");
+    clock.advance(1_000);
+    const escalated = sample(kind);
+    expect(escalated.since).toBe(clock.wallNowIso());
+    expect(escalated.requestId).not.toBe(dialog.requestId);
+    const authorize = (request: typeof dialog) => registry.authorizeLaunch(observedSession().instanceId, 1, "control", request.requestId).status;
+    expect(authorize(dialog)).toBe("request_mismatch");
+    expect(sample(kind)).toEqual(escalated);
+    clock.advance(1_000);
+    expect(sample("dialog")).toEqual(escalated);
+    expect(authorize(escalated)).toBe("ok");
+    expect(events.map(event => event.type === "session_upsert" && event.session.inputKind)).toEqual(["dialog", kind, "dialog"]);
+  });
+
+  test("creates stable legacy attention identity and replaces it after authoritative clear", () => {
     const clock = new FakeClock();
     const requestIds = ["attention-request-000001", "attention-request-000002"];
     const registry = new SessionRegistry({

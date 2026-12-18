@@ -13,7 +13,7 @@ import * as deviceOperations from "./android-device.ts";
 import type { QualificationLogEvent } from "../apps/gateway/src/logger.ts";
 import { pushDeliveryTelemetry } from "./qualification-logs.ts";
 import { webApkTasks, closeWebApk, setupAndroidWebApk, withWebApkSetupRestoration } from "./android-webapk.ts";
-import pushQualificationExtension, { parseFixtureCommand } from "./fixtures/push-qualification-extension.ts";
+import pushQualificationExtension, { parseFixtureCommand, PUSH_FIXTURE_ASK_BODY, PUSH_FIXTURE_ASK_TITLE } from "./fixtures/push-qualification-extension.ts";
 import { withDevelopmentPixelLease } from "./android-pixel-lease.ts";
 import { runFixtureOperation, type FixtureExecutor } from "./push-qualification-fixture.ts";
 import { authenticateAndroidNotification, isPushNotificationRoute, holdAndroidNotificationDenial, ownedPushForwards, observePushLaunch } from "./android-push-runtime.ts";
@@ -2772,12 +2772,17 @@ test.each([false, true, "invalid-command"] as const)("495 round2 fixture require
   const priorRoot = process.env.OMP_PUSH_FIXTURE_ROOT, priorEpoch = process.env.OMP_PUSH_FIXTURE_EPOCH;
   process.env.OMP_PUSH_FIXTURE_ROOT = root; process.env.OMP_PUSH_FIXTURE_EPOCH = epoch;
   let handler!: Parameters<Parameters<typeof pushQualificationExtension>[0]["registerCommand"]>[1]["handler"];
-  let selected = 0;
+  const questions: { question: string; options: { label: string }[] }[] = [];
+  let signal: AbortSignal | undefined;
   pushQualificationExtension({ on() {}, setSessionName: async () => {},
     registerCommand(_name, command) { handler = command.handler; } });
   const running = handler("", { hasUI: true, sessionManager: { getSessionId: () => changed ? "session-after" : "session-before" },
     isIdle: () => true, shutdown() {}, newSession: async () => ({ cancelled: false }),
-    ui: { select: async () => { selected++; return undefined; } } });
+    ui: { askDialog: (items, options) => {
+      questions.push(...items);
+      signal = options.signal;
+      return new Promise<void>(resolve => options.signal.addEventListener("abort", () => resolve(), { once: true }));
+    } } });
   try {
     await writeFile(join(root, "command.json"), JSON.stringify(changed === "invalid-command" ? { invalid: true }
       : { epoch, sequence: 1, operation: "ask", expectedSessionId: "session-before" }), { mode: 0o600 });
@@ -2802,10 +2807,13 @@ test.each([false, true, "invalid-command"] as const)("495 round2 fixture require
     }
     expect(ack?.phase).toBe(refused ? "failed" : "accepted");
     expect(ack?.sequence).toBe(changed === "invalid-command" || process.platform === "win32" ? 0 : 1);
-    expect(selected).toBe(refused ? 0 : 1);
+    expect(questions.map(item => [item.question, ...item.options.map(option => option.label)]))
+      .toEqual(refused ? [] : [[PUSH_FIXTURE_ASK_TITLE, PUSH_FIXTURE_ASK_BODY]]);
+    if (!refused) expect(signal?.aborted).toBe(false);
   } finally {
     await writeFile(join(root, "command.json"), JSON.stringify({ epoch, sequence: 2, operation: "stop" }), { mode: 0o600 });
     await running;
+    if (signal !== undefined) expect(signal.aborted).toBe(true);
     if (priorRoot === undefined) delete process.env.OMP_PUSH_FIXTURE_ROOT; else process.env.OMP_PUSH_FIXTURE_ROOT = priorRoot;
     if (priorEpoch === undefined) delete process.env.OMP_PUSH_FIXTURE_EPOCH; else process.env.OMP_PUSH_FIXTURE_EPOCH = priorEpoch;
     await rm(root, { recursive: true, force: true });

@@ -49,6 +49,8 @@ Interactive `omp` sessions started inside Tern (an optional terminal execution e
 
 On a single host, waiting sessions are ordered oldest first by when each request started waiting; when **All hosts** is selected across multiple hosts, waiting sessions are ordered by when this open page first saw each request (`observed waiting order`).
 
+Cards and trays show **Approval** for a permission or plan review, **Question** for a question or form, or **Other dialog** for another picker or editor. Older hosts may not report a kind. If an approval or question takes the place of a held dialog, it returns to the queue as a new request.
+
 The oldest waiting request in view is promoted to the **Up next** card, showing `Waiting for your input` (or `Waiting for your input — Control unavailable` when the session was shared read-only):
 
 - Tap **Open request** to open **Control** focused on that request inside the floating request tray (tap the expand icon in the tray header, `Expand to full screen`, to promote the same live session to full screen without reconnecting). When a waiting session is read-only, the primary button is **View transcript**.
@@ -56,7 +58,7 @@ The oldest waiting request in view is promoted to the **Up next** card, showing 
 
 Additional waiting sessions appear below the card under **Then**, followed by **On hold · N** and **Live sessions · N** (or **Sessions · N** if a configured host could not be checked). Tapping any row under **Then** opens that request in the request tray.
 
-When you submit an answer in **Control**, the bottom triage bar shows `Sending…` until OMP confirms delivery. Once confirmed, the bar stays up for 8 seconds: it offers **Next ask →** (`✓ Answered — 1 more needs you` or `✓ Answered — N more need you`) when other requests are waiting, or **Sessions** (`✓ Answered — all clear · N live`) when the queue is clear, returning to the directory at the scroll position you left.
+When you submit an answer in **Control**, the bottom triage bar shows `Sending…` until OMP confirms delivery. Once confirmed, the bar stays up for 8 seconds. **Next ask →** goes to the next writable approval, question or request of unknown kind. If only other dialogs or read-only requests remain, **Sessions** returns you to the directory at the scroll position you left.
 
 ## View and Control
 
@@ -111,7 +113,9 @@ Once your administrator enables multiple hosts ([Multiple hosts in Operations](O
 
 ## Background alerts
 
-Background alerts (Web Push notifications) notify you of input requests even when **OMP Sessions** is closed. They are opt-in per device. On iPhone and iPad (iOS and iPadOS 16.4 or later), Safari in a browser tab shows **Background alerts unavailable**; add **OMP Sessions** to your Home Screen and open the Home Screen app first.
+Background alerts (Web Push notifications) notify you of approvals and questions even when **OMP Sessions** is closed. Plan reviews count as approvals. Other dialogs stay in **Needs you** without an alert. When the host cannot identify the kind, you still get an alert, so older OMP versions and older remote gateways may alert for pickers too.
+
+Alerts are opt-in per device. On iPhone and iPad (iOS and iPadOS 16.4 or later), Safari in a browser tab shows **Background alerts unavailable**; add **OMP Sessions** to your Home Screen and open the Home Screen app first.
 
 1. Tap **Settings** in the top-right toolbar to open the **Background alerts** tray.
 2. Tap **Enable background alerts** and approve your browser's notification prompt (**OMP Sessions** asks for permission only when you tap enable). To turn alerts off later, open **Settings** and tap **Disable background alerts**; if permission was denied, the button shows **Notifications blocked** (`Notifications are blocked. Enable them in this site's browser settings.`).
@@ -147,7 +151,7 @@ At **Private**, remote alerts show only `OMP session needs attention`. At **Sess
 
 Tapping a remote alert rechecks that host directly before opening **Control**. If the request was already answered, the session ended, or the host or approval changed, nothing opens and **OMP Sessions** shows `That notification changed or expired. Choose a current session.` (or `That alert changed or expired.` in the bottom triage bar when a session is open).
 
-The app icon badge counts known waiting writable requests across your enabled hosts, including last-known requests from an unreachable host; when the count is zero while any selected host is not `Covered`, the badge shows an unnumbered marker instead of clearing. For notification ordering rules, see [Fleet notifications](ATTENTION_SPEC.md#fleet-notifications).
+The app icon badge counts writable requests eligible for alerts across your enabled hosts, including last-known requests from an unreachable host; when the count is zero while any selected host is not `Covered`, the badge shows an unnumbered marker instead of clearing. For notification ordering rules, see [Fleet notifications](ATTENTION_SPEC.md#fleet-notifications).
 
 ## Start a new session
 

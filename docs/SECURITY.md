@@ -132,9 +132,9 @@ The pinned client ([Embedded integration](../packages/collab-client/README.md#em
 
 Settled and streaming Markdown pass links and image sources through the browser URL scheme sanitizer (HTTP(S) and relative only for images), raw HTML stays escaped, KaTeX renders MathML with `trust: false` and `maxSize: 100`, and only pure TypeScript parser sources are vendored without `pi-utils` or `pi-natives` runtime dependencies.
 
-`inputRequired` and optional boolean `busy` are the only accepted host attention and activity signals (`null` or missing activity is unknown, never idle or completion).
+The host attention and activity signals are `inputRequired`, optional `inputKind` (only `approval`, `ask` or `dialog` reaches the browser) and optional boolean `busy` (`null` or missing activity is unknown, never idle or completion). The kind never enters push payloads or fleet feeds.
 
-Each `false`-to-`true` `inputRequired` transition derives an opaque in-memory request ID and receipt timestamp exposed as routing metadata (never authorization) and destroyed on clear, removal, expiry, or generation replacement; prompt text, options, answers, and transcript content remain prohibited because stock OMP snapshots supply no preview ([Protocol](PROTOCOL.md)).
+Each `false`-to-`true` `inputRequired` transition or escalation from a dialog to an approval or question derives an opaque in-memory request ID and receipt timestamp exposed as routing metadata (never authorization) and destroyed on clear, removal, expiry, or generation replacement; prompt text, options, answers, and transcript content remain prohibited because stock OMP snapshots supply no preview ([Protocol](PROTOCOL.md)).
 
 Keep `SourceKey` (`id + "\0" + origin`) strictly as a dashboard-side in-memory discriminator; never concatenate it into an OMP `instanceId` or send it on the wire.
 

@@ -56,6 +56,7 @@ For fleet notifications (background Web Push alerts from other hosts, coordinate
 - Browsers create, renew, or revoke grants only from an origin listed in both `notifications.coordinators` and `http.trustedDashboardOrigins`, while the source independently authenticates the Tailscale user login (`Tailscale-User-Login`) on that direct HTTPS request.
 - A separate machine-authorization branch in `auth.ts` never reads Tailscale identity headers and admits bearer grant credentials only on `GET /api/v1/notification-feed`; measured Tailscale Serve topology is required even when a loopback browser harness sets `auth.trustIdentityWithoutTailnetDevice`.
 - Each grant owns at most one live SSE connection with a 256-event queue, identifier-only session projection, 15-second heartbeat comments, and per-write authorization checks.
+- Each source includes a request ID only for requests eligible for alerts. The feed carries no kind, so older sources can still alert for pickers and editors.
 - `HostPoller.discoveryWarm` turns true only after healthy discovery reconciliation, so a cold source emits heartbeats rather than an empty snapshot; once warm, atomic registry subscription sends a `snapshot` before `upsert` or `remove` events.
 - Grant revocation or replacement closes the active stream before persisting; write failure disables source authorization, and corrupt state preserves on-disk evidence and fails fleet routes with `503` while leaving ordinary directory and launch routes available.
 - `doctor` reports boolean `notificationGrantsHealthy`, and diagnostics bundles never read `notification-grants.json` or the coordinator's `fleet-notifications.json`.
@@ -82,11 +83,11 @@ The PWA (modules under `apps/web/src/`, user flows in [Using OMP Sessions](USAGE
 
 Each directory card renders non-secret metadata only: session title (or working-folder basename, falling back to `OMP session`), project basename (full paths off by default), model slug, uptime or waiting duration, and sampled `Working` / `Idle` / `Activity unknown` state.
 
-When OMP reports boolean `inputRequired: true`, the gateway mints an opaque `ask.requestId` and `ask.since` timestamp (producing the **Needs you** heading and `Waiting for your input` hero card summary without prompt or answer text), alongside actions for read-only **View**, **Open request**, **Hold for desk**, and reversible device-local **Hide**.
+When OMP reports `inputRequired: true`, **Needs you** lists the request without prompt or answer text. Cards and trays label the optional `inputKind` as **Approval**, **Question** or **Other dialog**. All three participate in queue ordering and device-local triage, even when they do not generate alerts.
 
 When zero sessions are live on fresh coverage, the directory renders **No live sessions** with `collab.autoStart` setup guidance instead of a zero-count list.
 
-Device-scoped alert controls and build identity sit in the **Background alerts** tray (and its **Alert detail** and **Hosts** sections) opened from masthead **Settings**; **All clear** appends `Alerts are on for input requests.` only when alerts cover the view and otherwise offers **Enable alerts to get pinged** (or **Alerts blocked · Settings**).
+Device-scoped alert controls and build identity sit in the **Background alerts** tray (and its **Alert detail** and **Hosts** sections) opened from masthead **Settings**; **All clear** appends `Alerts are on for approvals and questions.` only when alerts cover the view and otherwise offers **Enable alerts to get pinged** (or **Alerts blocked · Settings**).
 
 #### Fleet sources
 
@@ -124,7 +125,7 @@ Authoritative snapshots and upserts drop a held record when its `requestId` clea
 
 #### Background alerts
 
-Web Push alerts only on input requests. It requires an explicit action in **Background alerts** and never prompts on page load. The home gateway sends Push v2 (`version: 2`) envelopes for local-only subscriptions and Push v3 (`version: 3`) envelopes when fleet notifications are enabled.
+Web Push and the app badge cover writable approvals (including plan reviews), questions and requests whose kind is unknown. Other dialogs stay in the queue without an alert. Web Push requires an explicit action in **Background alerts** and never prompts on page load. The home gateway sends Push v2 (`version: 2`) envelopes for local-only subscriptions and Push v3 (`version: 3`) envelopes when fleet notifications are enabled.
 
 **Private** sends a fixed title with no body, **Session** (default) adds session and project labels locally or `<host label> · <6-char instanceId suffix>` for remote fleet sources, and **Preview** falls back to **Session** because stock OMP publishes no prompt preview.
 
@@ -187,13 +188,13 @@ OMP's default encrypted collaboration relay is the only supported relay path: OM
 3. The next `omp-gatewayd` poll queries `snapshot` and reconciles the session card in `SessionRegistry`.
 4. A changed registry revision broadcasts metadata-only SSE, and open **OMP Sessions** pages render the row.
 
-OMP snapshots provide boolean `inputRequired` without prompt or answer text. Each `false`-to-`true` edge mints one opaque in-memory `ask.requestId` and `ask.since` timestamp, retained across consecutive `true` polls and discarded on `false`, removal, TTL expiry, or generation change.
+Each `inputRequired` false-to-true edge mints one opaque in-memory `ask.requestId` and `ask.since` timestamp. A change from `dialog` to `approval` or `ask` renews both, invalidating earlier holds and launches. Other consecutive `true` polls retain them. A return to `dialog` clears the alert, not the request. A `false` sample, removal, TTL expiry or generation change discards the identity.
 
 ### 2.3 Background attention push
 
 1. From **Background alerts**, the user taps **Enable background alerts** and posts the browser subscription and detail level (`private`, `session`, or `preview`) to `POST /api/v1/push/subscription`.
 2. `PushService` stores the VAPID key pair, subscription endpoint and keys, authenticated Tailscale login, and detail choice in `<stateDir>/push-state.json`; opting into **Settings → Hosts** also records recipient source selections in `<stateDir>/fleet-notifications.json`.
-3. Control-capable input requests and their clears emit encrypted, capability-free Push v2 envelopes (`version: 2`, local-only devices) or Push v3 envelopes (`version: 3`, fleet-enabled devices covering local and selected remote sources).
+3. [Alertable requests](ATTENTION_SPEC.md#notification-lifecycle) and their clears emit encrypted, capability-free Push v2 envelopes (`version: 2`, local-only devices) or Push v3 envelopes (`version: 3`, fleet-enabled devices covering local and selected remote sources).
 4. The browser push service wakes `service-worker.ts`, which persists ordering and tombstones in IndexedDB (`omp-notification-ordering`), tags one notification per source and instance, updates the app badge, and closes matching tags on `clear`.
 5. On `notificationclick` (`apps/web/src/service-worker.ts`), if a same-origin window client exists, the worker calls `client.focus()`. For an attention tap, it sends `omp-notification-route` via `postMessage` over a `MessageChannel`, waiting up to 3 seconds for `omp-notification-route-accepted` so the open page revalidates fresh metadata and switches or keeps the live session in place without navigating.
 6. With no open same-origin window or no acceptance within 3 seconds, the worker calls `clients.openWindow()` with `/collab/:instanceId?request=:requestId`, appending `&source=:binding` for a remote fleet alert; on load, `app.ts` scrubs `/collab/...` to `/` before revalidating the exact request for **Control**. A tap with unrecognized metadata only focuses the open app or opens `/`.

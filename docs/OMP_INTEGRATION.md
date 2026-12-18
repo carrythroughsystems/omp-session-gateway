@@ -30,7 +30,9 @@ The minimum host stays at `18.1.20` with the `v19.8.2` engineering baseline. Reg
 
 OMP hosts (one running `omp` process per collaboration entry) at `18.2.9` or newer ([PR #12844](https://github.com/can1357/oh-my-pi/pull/12844)) emit optional boolean `busy` (OMP's `session.isStreaming` state): `true` while running a turn, `false` while idle, and unknown when omitted or `null`. OMP `18.1.20`–`18.2.8` hosts appear in the directory with unknown activity; `busy` is not proof of task completion or process exit.
 
-The card uses `busy` only for its **Working**, **Idle**, or **Activity unknown** label; a retained unreadable poll clears the sample without extending liveness. Background alerts use `inputRequired`, not `busy` ([Notification lifecycle](ATTENTION_SPEC.md#notification-lifecycle)).
+The card uses `busy` only for its **Working**, **Idle**, or **Activity unknown** label; a retained unreadable poll clears the sample without extending liveness. Background alerts use `inputRequired` and `inputKind`, not `busy` ([Notification lifecycle](ATTENTION_SPEC.md#notification-lifecycle)).
+
+Starting with OMP `v19.4.10`, the gateway consumes the optional registry `inputKind`. OMP reports the highest-priority pending input: `approval` (permissions and mirrored plan reviews), then `ask` (questions and forms), then `dialog` (other pickers and editors), or `null` when none is pending. Only known dialogs are silent. Missing, null and unrecognized kinds preserve the older `inputRequired` behavior; the minimum host version is unchanged.
 
 ## 1. Operator settings
 
