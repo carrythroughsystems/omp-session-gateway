@@ -300,8 +300,10 @@ test.each(["adb", "execution"] as const)("567 network cleanup retains push trans
   } finally { dns.mockRestore(); restore.mockRestore(); }
 });
 
-test.each(["connected", "recovered", "disconnected"] as const)("GCM readiness uses one bounded Wi-Fi remedy when %s", async scenario => {
-  let time = 0, reads = 0;
+// 2026-12-18: a socket opened on mobile data stays in use there (`In-use by client`) after Wi-Fi becomes
+// the default network and delivers nothing; readiness accepts only the Push lane's Wi-Fi + VPN transport.
+test.each(["connected", "recovered", "cellular", "vpn-absent", "disconnected"] as const)("GCM readiness uses one bounded VPN reconnect when %s", async scenario => {
+  let time = 0, reconnected = false;
   const events: string[] = [];
   const select = spyOn(deviceOperations, "requireSingleDevice").mockResolvedValue("synthetic");
   const adb = spyOn(deviceOperations, "runAdb").mockImplementation(async (_serial, args, options) => {
@@ -310,11 +312,14 @@ test.each(["connected", "recovered", "disconnected"] as const)("GCM readiness us
     expect(options?.timeoutMs).toBeGreaterThan(0);
     expect(options?.timeoutMs).toBeLessThanOrEqual(10_000);
     if (command === "shell dumpsys activity service GcmService") {
-      reads++;
-      const connected = scenario === "connected" || scenario === "recovered" && reads > 1;
-      return `DeviceID: SYNTHETIC-PRIVATE-GCM-DEVICE\nIs client connected: ${connected}\nReconnect Scheduler Alarm: in PT3H14M10.799S\nReceived SYNTHETIC-PRIVATE-GCM-MESSAGE`;
+      const connected = scenario !== "disconnected" && (scenario !== "recovered" || reconnected);
+      const network = scenario === "cellular" && !reconnected ? "VPN(17) [Cell(0)]" : "VPN(17) [WiFi(1)]";
+      return `DeviceID: SYNTHETIC-PRIVATE-GCM-DEVICE\nIs client connected: ${connected}\nIn-use by client: GcmNetwork{7 ${network}}\n` +
+        "Reconnect Scheduler Alarm: in PT3H14M10.799S\nReceived SYNTHETIC-PRIVATE-GCM-MESSAGE";
     }
-    if (command === "shell svc wifi disable" || command === "shell svc wifi enable") return "";
+    if (command === "shell dumpsys connectivity") return scenario === "vpn-absent" && !reconnected ? WIFI_CONNECTIVITY : VPN_CONNECTIVITY;
+    if (command === CONNECT_VPN) reconnected = true;
+    if (command === DISCONNECT_VPN || command === CONNECT_VPN) return "";
     throw new Error("unexpected synthetic adb command");
   });
   try {
@@ -326,23 +331,23 @@ test.each(["connected", "recovered", "disconnected"] as const)("GCM readiness us
       const error = await runtime.gcmReadiness().catch(error => error);
       expect(normalizeQualificationFailures(error)).toMatchObject([{
         lane: "rigReadiness", step: "pixel_push", reason: "gcm_disconnected", class: "infra_transient",
-        elapsedMs: 32_000, observations: { gcmConnected: false, gcmRemedyApplied: true },
+        elapsedMs: 33_000, observations: { gcmConnected: false, gcmRemedyApplied: true },
       }]);
       const diagnostic = JSON.stringify(privateQualificationFailureDiagnostic(error));
-      expect(diagnostic).toContain("Is client connected: false");
+      expect(diagnostic).toContain("Is client connected: false; In use on Wi-Fi: true; Tailscale VPN: unread");
       expect(diagnostic).toContain("Reconnect Scheduler Alarm: in PT3H14M10.799S");
-      expect(diagnostic).not.toContain("SYNTHETIC-PRIVATE-GCM");
-      expect(time).toBe(32_000);
+      expect(diagnostic).not.toContain("SYNTHETIC-PRIVATE");
+      expect(time).toBe(33_000);
     } else {
       expect(await runtime.gcmReadiness()).toMatchObject({
-        observations: { gcmConnected: true, gcmRemedyApplied: scenario === "recovered" }, diagnostic: expect.any(Error),
+        observations: { gcmConnected: true, gcmRemedyApplied: scenario !== "connected" }, diagnostic: expect.any(Error),
       });
     }
-    expect(events.filter(event => event.startsWith("shell svc"))).toEqual(scenario === "connected" ? [] :
-      ["shell svc wifi disable", "shell svc wifi enable"]);
-    if (scenario === "connected") expect(events).toEqual(["shell dumpsys activity service GcmService"]);
-    else expect(events.slice(0, 6)).toEqual(["shell dumpsys activity service GcmService", "checkpoint",
-      "shell svc wifi disable", "pause 2000", "checkpoint", "shell svc wifi enable"]);
+    expect(events.some(event => event.startsWith("shell svc") || event.includes("airplane-mode"))).toBe(false);
+    if (scenario === "connected") expect(events).toEqual(["shell dumpsys activity service GcmService", "shell dumpsys connectivity"]);
+    else expect(events.slice(events.indexOf("checkpoint"), events.indexOf("checkpoint") + 5)).toEqual([
+      "checkpoint", DISCONNECT_VPN, "pause 3000", "checkpoint", CONNECT_VPN]);
+    expect(events.filter(event => event === CONNECT_VPN)).toHaveLength(scenario === "connected" ? 0 : 1);
   } finally { adb.mockRestore(); select.mockRestore(); }
 });
 
@@ -378,17 +383,17 @@ test.each(["missing", "duplicate", "alarm", "late", "cancelled"] as const)("GCM 
     });
     expect(JSON.stringify(privateQualificationFailureDiagnostic(error))).not.toContain("SYNTHETIC-PRIVATE-GCM");
     if (scenario === "missing" || scenario === "duplicate") expect(commands).toHaveLength(1);
-    if (scenario === "cancelled") expect(commands).not.toContain("shell svc wifi enable");
-    if (scenario === "late") expect(time).toBe(32_000);
+    if (scenario === "cancelled") expect(commands).not.toContain(CONNECT_VPN);
+    if (scenario === "late") expect(time).toBe(33_000);
   } finally { adb.mockRestore(); select.mockRestore(); }
 });
 
 test.each(["checkpoint-bound", "execution-deadline", "cancelled", "rejected"] as const)(
-  "510 post-disable checkpoint %s cannot pin Wi-Fi or skip radio restoration", async stage => {
+  "510 post-disconnect checkpoint %s cannot leave the VPN down or skip restoration", async stage => {
     const commands: string[] = [], controller = new AbortController(), checkpointBounds: number[] = [];
     const baseline: PushDeviceBaseline = { wifi: true, mobile: false, airplane: false, forcedDoze: false, batteryOverride: false,
       awake: true, locked: false, webApkTask: false, chromeNotificationsAllowed: true, webApkNotificationsAllowed: true };
-    let checkpoints = 0, wifi = true, restored = false, id = 0;
+    let checkpoints = 0, vpn = true, restored = false, id = 0;
     let cancellation: ReturnType<typeof setTimeout> | undefined, watchdog: ReturnType<typeof setTimeout> | undefined;
     const raw = new Error(`synthetic post-disable checkpoint ${stage}`);
     const select = spyOn(deviceOperations, "requireSingleDevice").mockResolvedValue("synthetic");
@@ -397,9 +402,9 @@ test.each(["checkpoint-bound", "execution-deadline", "cancelled", "rejected"] as
     const adb = spyOn(deviceOperations, "runAdb").mockImplementation(async (_serial, args) => {
       const command = args.join(" "); commands.push(command);
       if (command === "shell dumpsys activity service GcmService") return "Is client connected: false\nReconnect Scheduler Alarm: OFF";
-      if (command === "shell dumpsys connectivity") return VPN_CONNECTIVITY;
-      if (command === "shell svc wifi disable") wifi = false;
-      if (command === "shell svc wifi enable") wifi = true;
+      if (command === "shell dumpsys connectivity") return vpn ? VPN_CONNECTIVITY : WIFI_CONNECTIVITY;
+      if (command === DISCONNECT_VPN) vpn = false;
+      if (command === CONNECT_VPN) vpn = true;
       return "";
     });
     const setTimer = globalThis.setTimeout;
@@ -420,30 +425,30 @@ test.each(["checkpoint-bound", "execution-deadline", "cancelled", "rejected"] as
       runtime.beforeEffect = async () => {
         checkpoints++;
         if (checkpoints !== 2) return;
-        expect(wifi).toBe(false);
+        expect(vpn).toBe(false);
         if (stage === "rejected") throw raw;
         if (stage === "cancelled") cancellation = setTimer(() => controller.abort(raw), 20);
         await new Promise<void>(() => {});
       };
-      // Isolate gcmReadiness's checkpoint/cleanup interplay; pushTransport has its own tests.
-      runtime.pushTransport = async () => true;
-      runtime.device = async () => ({ ...baseline, wifi });
+      // Isolate gcmReadiness's checkpoint/cleanup interplay; pushTransport (its own tests) reconnects a missing VPN.
+      runtime.pushTransport = async () => { if (!vpn) { commands.push("transport recovery"); vpn = true; } return true; };
+      runtime.device = async () => baseline;
       const started = performance.now();
       const error = await Promise.race([
         runtime.gcmReadiness().finally(async () => {
-          expect(wifi).toBe(false);
+          expect(vpn).toBe(false);
           runtime.beginCleanup!();
           await runtime.cleanup("network", { epoch: "synthetic", device: baseline } as AndroidPushProgress);
           restored = true;
         }).catch(error => error),
-        // hang-deadline: behavior-under-test -- mocked ADB/checkpoints must restore Wi-Fi promptly.
+        // hang-deadline: behavior-under-test -- mocked ADB/checkpoints must restore the VPN promptly.
         new Promise<"pending">(resolve => { watchdog = setTimer(() => resolve("pending"), 1_000); }),
       ]);
       expect(error).not.toBe("pending");
       expect(performance.now() - started).toBeLessThan(1_000);
-      expect(restored).toBe(true); expect(wifi).toBe(true);
-      expect(commands.filter(command => command.startsWith("shell svc wifi"))).toEqual([
-        "shell svc wifi disable", "shell svc wifi enable",
+      expect(restored).toBe(true); expect(vpn).toBe(true);
+      expect(commands.filter(command => command.includes("broadcast") || command === "transport recovery")).toEqual([
+        DISCONNECT_VPN, "transport recovery",
       ]);
       expect(normalizeQualificationFailures(error)).toMatchObject([{
         operation: "unknown", observations: { gcmConnected: false, gcmRemedyApplied: true },
@@ -500,7 +505,7 @@ test.each(
       observations: { gcmConnected: false, gcmRemedyApplied: false } }]);
     expect(effects).toBe(0); expect(adb).toHaveBeenCalledTimes(1);
     const messages = privateQualificationFailureDiagnostic(error).map(entry => entry.message);
-    expect(messages).toContain("GcmService censored sample: Is client connected: unavailable; Reconnect Scheduler Alarm: unavailable");
+    expect(messages).toContain("GcmService censored sample: Is client connected: unavailable; In use on Wi-Fi: unavailable; Tailscale VPN: unread; Reconnect Scheduler Alarm: unavailable");
     expect(messages).not.toContain(dump);
   } finally { adb.mockRestore(); select.mockRestore(); }
 });
@@ -512,7 +517,9 @@ test.each(["initial-cap", "read-cap", "read-cap-error", "late-first", "late-afte
     const select = spyOn(deviceOperations, "requireSingleDevice").mockResolvedValue("synthetic");
     const adb = spyOn(deviceOperations, "runAdb").mockImplementation(async (_serial, args, options) => {
       if (args[1] !== "dumpsys") return "";
-      caps.push(options!.timeoutMs!); reads++;
+      caps.push(options!.timeoutMs!);
+      if (args[2] === "connectivity") return VPN_CONNECTIVITY;
+      reads++;
       let connected = false;
       if (scenario === "initial-cap") { time += 10_000; connected = true; }
       if (reads > 1 && scenario.startsWith("read-cap")) {
@@ -520,10 +527,10 @@ test.each(["initial-cap", "read-cap", "read-cap-error", "late-first", "late-afte
         if (scenario === "read-cap-error") throw new Error("synthetic per-read timeout");
       }
       if (scenario === "late-first" && reads === 2 || scenario === "late-after-false" && reads === 3) {
-        time = 32_000; connected = true;
+        time = 33_000; connected = true;
       }
       if (scenario === "in-window" && reads === 2) { time += 9_999; connected = true; }
-      return `Is client connected: ${connected}\nReconnect Scheduler Alarm: ${connected ? "OFF" : "in PT30S"}`;
+      return `Is client connected: ${connected}\nIn-use by client: GcmNetwork{7 VPN(17) [WiFi(1)]}\nReconnect Scheduler Alarm: ${connected ? "OFF" : "in PT30S"}`;
     });
     try {
       const runtime = createAndroidPushRuntime(identity);
@@ -542,11 +549,11 @@ test.each(["initial-cap", "read-cap", "read-cap-error", "late-first", "late-afte
         if (scenario === "read-cap-error") expect(diagnostic).toContain("synthetic per-read timeout");
       }
       expect(caps.every(cap => cap > 0 && cap <= 10_000)).toBe(true);
-      if (scenario.startsWith("read-cap")) expect(time).toBe(12_000);
+      if (scenario.startsWith("read-cap")) expect(time).toBe(13_000);
     } finally { adb.mockRestore(); select.mockRestore(); }
   });
 
-test.each(["read", "disable", "pause", "enable", "reconnect-read", "checkpoint", "cancel", "expiry", "containment"] as const)(
+test.each(["read", "disconnect", "pause", "connect", "reconnect-read", "checkpoint", "cancel", "expiry", "containment"] as const)(
   "514 R1 GCM retains typed facts and private context when %s fails", async stage => {
     const controller = new AbortController(), raw = new Error(`synthetic private GCM ${stage} failure`);
     let time = 0, reads = 0, checkpoints = 0, id = 10;
@@ -560,7 +567,7 @@ test.each(["read", "disable", "pause", "enable", "reconnect-read", "checkpoint",
         if (stage === "read" || stage === "reconnect-read" && reads > 1) throw raw;
         return "Is client connected: false\nReconnect Scheduler Alarm: OFF";
       }
-      if (stage === "disable" && args[3] === "disable" || stage === "enable" && args[3] === "enable") throw raw;
+      if (stage === "disconnect" && args[4] === "com.tailscale.ipn.DISCONNECT_VPN" || stage === "connect" && args[4] === "com.tailscale.ipn.CONNECT_VPN") throw raw;
       return "";
     });
     try {
@@ -576,7 +583,7 @@ test.each(["read", "disable", "pause", "enable", "reconnect-read", "checkpoint",
         ], "synthetic containment failure"), { pixelUnrestored: true });
       };
       const error = await runtime.gcmReadiness().catch(error => error);
-      const remedy = ["disable", "pause", "enable", "reconnect-read"].includes(stage);
+      const remedy = ["disconnect", "pause", "connect", "reconnect-read"].includes(stage);
       expect(normalizeQualificationFailures(error)).toMatchObject([{
         reason: stage === "cancel" || stage === "expiry" ? "deadline_exceeded" : "invalid_evidence",
         observations: { gcmConnected: false, gcmRemedyApplied: remedy },
@@ -584,8 +591,8 @@ test.each(["read", "disable", "pause", "enable", "reconnect-read", "checkpoint",
       const text = JSON.stringify(privateQualificationFailureDiagnostic(error));
       expect(text).toContain(raw.message); expect(text).toContain("GcmService censored sample:");
       if (stage === "cancel") expect(text).toContain("synthetic GCM cancellation cause");
-      if (stage === "enable" || stage === "disable") expect(normalizeQualificationFailures(error)[0]?.operation).toBe("unknown");
-      if (stage === "enable") expect(checkpoints).toBe(2);
+      if (stage === "connect" || stage === "disconnect") expect(normalizeQualificationFailures(error)[0]?.operation).toBe("unknown");
+      if (stage === "connect") expect(checkpoints).toBe(2);
       if (stage === "containment") expect(error).toMatchObject({ pixelUnrestored: true });
     } finally { adb.mockRestore(); select.mockRestore(); }
   });

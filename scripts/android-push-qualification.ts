@@ -943,6 +943,9 @@ async function runAndroidPushLane(input: LaneInput, developmentStep?: FleetPushD
       }
     };
     try {
+      // A Pixel lane before this one can leave the push socket in use on mobile data, silent once Wi-Fi
+      // is the default network (2026-12-18). Start from a socket on Wi-Fi; the delivery wait stays the verdict.
+      if (progress.device.wifi && !progress.device.airplane) await runtime.pushTransport?.({ wifi: true, mobile: progress.device.mobile });
       progress.browser = await runtime.browser();
       await save();
       if (progress.browser.permission !== "granted") throw new Error("grant origin notification permission before Android Push qualification");
