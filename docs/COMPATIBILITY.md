@@ -437,6 +437,26 @@ These are developer-workstation observations, not a CI lane or release qualifica
 window open, a window showing a remote host's session, and Tern builds older than `0.9.33`
 such as `0.9.30`.
 
+<a id="tern-0960-creation-observation"></a>
+### 2026-12-18 Tern 0.9.60 creation observation
+
+Hand-run probes on one macOS (Apple silicon) developer workstation used Tern `0.9.60`
+(`ce4a63c`) from inside a Tern pane. The exact creation command
+(`tern new tab --json --keep-open --cwd <dir> -- <argv…>`, here a shell exiting `7`) printed
+`{"block", "session", "tab"}` with exit status `0` and empty stderr, and the gateway's receipt
+parser returned a local block ID. `tern inspect --json` then parsed with the gateway's
+inspection parser, which reported the probe command's exit (`commandExited: true`), and
+`tern close <block>` removed the probe tab. The full document of the working window (8 blocks,
+3 OMP panes) parsed as well, and the installed v0.14.0 gateway's `doctor` passed 19/19 checks,
+including `ternAvailable`. `inspect` now also reports each pane's identity chain, attached
+clients, and per-pane `working` and `quiet_ms`; the gateway reads none of them.
+
+These are developer-workstation observations, not a CI lane or release qualification
+([Status vocabulary](#status-vocabulary)); they add no **Tested**, **Supported**, or
+**Qualified** status. Not established: an end-to-end gateway creation request on `0.9.60`,
+creation while Tern's session daemon runs with no window open, and a window showing a remote
+host's session ([#671](https://github.com/carrythroughsystems/omp-session-gateway/issues/671)).
+
 ## Device-cloud allocation observations
 
 ### 2026-10-20 BrowserStack allocation probes
