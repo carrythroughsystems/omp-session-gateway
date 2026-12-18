@@ -152,15 +152,30 @@ export function hasCanaryPrompt(entries: readonly unknown[], marker: string): bo
   });
 }
 
-type RewindConfirmation =
-  | { readonly kind: "in-place" }
-  | { readonly kind: "new-session"; readonly droppedTurns: number };
-
-/** Only the complete status line proves a rewind; a selected prompt or old transcript does not. */
-export function hasRewindConfirmation(pane: string): RewindConfirmation | undefined {
-  const match = /^\s*(?:[✓✔]\s+)?Rewound (?:to selected point|(1) turn|([2-9]|[1-9]\d+) turns)( in a new session)?\s*$/mu.exec(pane);
-  if (match === null) return undefined;
-  return match[3] === undefined ? { kind: "in-place" } : { kind: "new-session", droppedTurns: Number(match[1] ?? match[2] ?? 0) };
+/**
+ * Whether the one prompt `marker` continues a branch without the prompt `dropped`: its parent chain
+ * reaches the transcript root without passing `dropped`. An in-place rewind keeps the old path as a
+ * sibling branch, so only the ancestry of a prompt sent after it shows where the leaf moved. A
+ * missing link, a cycle or an ambiguous marker proves nothing.
+ */
+export function promptContinuesWithout(entries: readonly unknown[], marker: string, dropped: string): boolean {
+  const byId = new Map<string, object>();
+  for (const entry of entries) {
+    if (typeof entry === "object" && entry !== null && "id" in entry && typeof entry.id === "string") byId.set(entry.id, entry);
+  }
+  const resumed = entries.filter(entry => hasCanaryPrompt([entry], marker));
+  if (resumed.length !== 1) return false;
+  const seen = new Set<string>();
+  let current: unknown = resumed[0];
+  while (typeof current === "object" && current !== null && "id" in current && typeof current.id === "string") {
+    if (seen.has(current.id) || hasCanaryPrompt([current], dropped)) return false;
+    seen.add(current.id);
+    if (!("parentId" in current)) return false;
+    if (current.parentId === null) return true;
+    if (typeof current.parentId !== "string") return false;
+    current = byId.get(current.parentId);
+  }
+  return false;
 }
 
 function quote(value: string): string {
@@ -520,41 +535,27 @@ async function runCanary(args: readonly string[]): Promise<{ summary: CanarySumm
       if (!markers.every(marker => hasCanaryPrompt(forkEntries, marker))) throw new CanaryFailure("fork history missing");
 
       stage = "branch-rewind";
+      const rewindSelector = /^\s*↶ Rewind · pick the point to continue from\s*$/mu;
       submit(host, "/branch");
-      await waitFor(() => paneMatches(host, pane => /^\s*↶ Rewind · pick the point to continue from\s*$/mu.test(pane)), 10_000, "rewind selector timed out");
+      await waitFor(() => paneMatches(host, pane => rewindSelector.test(pane)), 10_000, "rewind selector timed out");
       closeGuests();
       keys(host, "Up", "Enter");
-      let confirmation: RewindConfirmation | undefined;
-      await waitFor(() => paneMatches(host, pane => {
-        confirmation = hasRewindConfirmation(pane);
-        return confirmation !== undefined;
-      }), 10_000, "rewind confirmation timed out");
-      const droppedTurns = confirmation?.kind === "new-session" ? confirmation.droppedTurns : undefined;
-      if (droppedTurns !== undefined) {
-        if (droppedTurns < 1 || droppedTurns > markers.length) throw new CanaryFailure("unexpected rewind turn count");
-        const previous = entry;
-        const previousGeneration = generation;
-        await waitForRotation(previous, previousGeneration);
-        if (!await linksRevoked(previous, previousGeneration)) throw new CanaryFailure("pre-rewind generation was not revoked");
-      } else {
-        // In-place rewind leaves sibling branches in the guest snapshot.
-        const rewound = await reader.snapshot(entry);
-        if (rewound.status !== "ok" || rewound.value.instanceId !== entry.instanceId
-          || rewound.value.generation !== generation) throw new CanaryFailure("rewind identity or generation changed");
-      }
+      // The picker closes once the rewind has moved the leaf. OMP 19.7.0 dropped the status line,
+      // so the next prompt's ancestry, not terminal text, proves where the rewind landed.
+      await waitFor(() => paneMatches(host, pane => !rewindSelector.test(pane)), 10_000, "rewind selector did not close");
+      // Rewinds are in place again from OMP 19.4.9: same room, same generation.
+      const rewound = await reader.snapshot(entry);
+      if (rewound.status !== "ok" || rewound.value.instanceId !== entry.instanceId
+        || rewound.value.generation !== generation) throw new CanaryFailure("rewind identity or generation changed");
       viewGuest = await currentView();
-      if (droppedTurns !== undefined) {
-        // Up steps across replies too, so one step need not remove both fixture prompts.
-        const retained = markers.length - droppedTurns;
-        const entries = viewGuest.getSnapshot().entries;
-        if (markers.some((marker, index) => hasCanaryPrompt(entries, marker) !== (index < retained))) {
-          throw new CanaryFailure("rewound transcript mismatch");
-        }
-      }
-      // A new exact prompt proves Home/kill-to-end cleared the draft restored by the rewind.
+      // A new exact prompt also proves Home/kill-to-end cleared the draft restored by the rewind.
       resumeMarker = `upstream-canary-resume-${crypto.randomUUID()}`;
       submit(host, resumeMarker);
       await promptSettled(viewGuest, resumeMarker);
+      // Up steps across replies too, so the rewind may also drop the earlier prompt.
+      if (!promptContinuesWithout(viewGuest.getSnapshot().entries, resumeMarker, laterMarker)) {
+        throw new CanaryFailure("rewound transcript mismatch");
+      }
       keys(host, "C-a", "C-k");
     }
 

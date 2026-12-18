@@ -1074,6 +1074,16 @@ must be absent from a fresh View, and earlier prompts must remain.
 The unsuffixed status still requires the same instance and generation. No registry contract
 or release qualification changes.
 
+**Canary compatibility update (2026-12-18):** Upstream
+[`cdd6f0de72`](https://github.com/can1357/oh-my-pi/commit/cdd6f0de72) (OMP 19.4.9) made
+`/branch` an in-place move again, and
+[`fe49390e2d`](https://github.com/can1357/oh-my-pi/commit/fe49390e2d) (OMP 19.7.0) removed the
+rewind status line, so the canary failed at `branch-rewind` on Linux from 19.7.0 (#343). The
+canary now reads no terminal text: after the picker closes it requires the same instance and
+generation, and the prompt sent next must descend from a point before the later fixture prompt
+in a fresh View transcript. The new-session rewinds of 19.2.0 through 19.4.8 are no longer
+accepted. No registry contract or release qualification changes.
+
 ---
 
 **Engineering baseline update (2026-11-07):** Accept published mainline v18.18.0
