@@ -223,6 +223,8 @@ In `auth.mode = "tailscale-serve"`, request authorization enforces these rules i
 6. optionally display the active login without persisting it;
 7. log only numeric or boolean fields, never identity strings or hashes.
 
+`install` without `--allow` keeps the configured allowlist. With no existing config it allows exactly one login, the user who owns this Tailscale node, and prints it; it refuses on a tagged node, whose login is a shared placeholder. The daemon never derives the allowlist from Tailscale.
+
 A separate `dev-localhost` mode (`--dev-localhost`) accepts loopback clients and the configured loopback origin only, rejecting non-loopback sources. Tailnet grants and application allowlisting are both required defense layers; any future device-specific policy using posture or Tailscale policy app capabilities must have tests and must never fall back to "any tailnet member."
 
 ## 9. Local discovery and queries

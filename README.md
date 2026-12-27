@@ -98,6 +98,8 @@ bun apps/gateway/src/cli.js install \
 bun apps/gateway/src/cli.js serve-guidance
 ```
 
+If you omit `--origin` and `--allow`, a first install reads both from `tailscale status` and prints them.
+
 On Windows, use the [PowerShell steps in Operations](docs/OPERATIONS.md#2-cli-and-daemon-installation): one line per command, no `\` continuations.
 
 Run the Tailscale Serve command that `serve-guidance` prints, grant your login HTTPS access to the host in your tailnet policy ([example](examples/tailscale-policy.hujson)), then check the installation:

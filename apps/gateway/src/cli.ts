@@ -24,7 +24,13 @@ import {
   writePrivateTextFile,
 } from "./config.ts";
 import { createDiagnosticsBundle } from "./diagnostics.ts";
-import { gatewayReady, loopbackHttpResponds, runDoctorChecks } from "./doctor.ts";
+import {
+  gatewayReady,
+  loopbackHttpResponds,
+  readTailscaleStatus,
+  runDoctorChecks,
+  tailscaleInstallDefaults,
+} from "./doctor.ts";
 import { startHttpServer } from "./http.ts";
 import {
   activateRuntime,
@@ -331,12 +337,48 @@ async function waitForGateway(
   if (!ready) throw new Error("service installed but the loopback readiness proof did not become valid");
 }
 
+/**
+ * Explicit options win, then the installed config, then this node's own Tailscale identity. The
+ * config comes before Tailscale so that a reinstall without options never moves the origin to
+ * another port or drops an allowed login.
+ */
+export async function resolveInstallTarget(
+  origin: string | undefined,
+  allowedLogins: readonly string[],
+  priorConfig: GatewayConfig | undefined,
+  readStatus: () => Promise<unknown> = readTailscaleStatus,
+): Promise<{ readonly publicOrigin: string; readonly allowedLogins: readonly string[] }> {
+  const prior = priorConfig?.auth.mode === "tailscale-serve" ? priorConfig : undefined;
+  let publicOrigin = origin ?? prior?.http.publicOrigin;
+  let logins = allowedLogins.length > 0 ? allowedLogins : (prior?.auth.allowedLogins ?? []);
+  if (publicOrigin !== undefined && logins.length > 0) return { publicOrigin, allowedLogins: logins };
+  const detected = tailscaleInstallDefaults(await readStatus());
+  if (publicOrigin === undefined) {
+    if (detected.origin === undefined) {
+      throw new Error(
+        "install could not read this host's address from a connected Tailscale; pass --origin https://host.tailnet.ts.net",
+      );
+    }
+    publicOrigin = detected.origin;
+    console.log(`Using this host's Tailscale address: ${publicOrigin}`);
+  }
+  if (logins.length === 0) {
+    if (detected.login === undefined) {
+      throw new Error(
+        "install could not read a user login for this host from Tailscale (a tagged host has none); pass --allow user@example.com",
+      );
+    }
+    logins = [detected.login];
+    console.log(`Allowing this host's Tailscale login: ${detected.login}`);
+  }
+  return { publicOrigin, allowedLogins: logins };
+}
+
 async function runInstall(arguments_: ParsedArguments): Promise<void> {
   const logDirectory = oneOption(arguments_, "--qualification-log-dir");
   if (logDirectory !== undefined) assertQualificationLogDirectory(logDirectory);
   const origin = oneOption(arguments_, "--origin");
   const allowedLogins = optionValues(arguments_, "--allow");
-  if (origin === undefined) throw new Error("install requires --origin https://host.tailnet.ts.net");
   const port = numericOption(arguments_, "--port");
   const activate = !hasFlag(arguments_, "--no-start");
   await assertServiceInstallPreflight(activate);
@@ -378,11 +420,11 @@ async function runInstall(arguments_: ParsedArguments): Promise<void> {
       throw new Error("refusing install without a verified prior runtime");
     }
   }
+  const target = await resolveInstallTarget(origin, allowedLogins, priorConfig);
   let serviceAttempted = false;
   try {
     config = await writeGatewayConfigFile({
-      publicOrigin: origin,
-      allowedLogins,
+      ...target,
       ...(port === undefined ? {} : { port }),
     });
     const webRoot = resolve(fileURLToPath(new URL("../../web/dist/", import.meta.url)));
@@ -670,7 +712,7 @@ function printHelp(): void {
   console.log(`OMP Session Gateway ${GATEWAY_VERSION}
 
 Usage:
-  omp-gateway install --origin https://host.tailnet.ts.net --allow user@example.com [--no-start]
+  omp-gateway install [--origin https://host.tailnet.ts.net] [--allow user@example.com] [--no-start]
   omp-gateway uninstall [--no-stop]
   omp-gateway rollback [--to 0.1.0-0123456789ab]
   omp-gateway status

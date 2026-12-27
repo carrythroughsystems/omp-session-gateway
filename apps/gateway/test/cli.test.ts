@@ -4,7 +4,7 @@ import { chmod, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFil
 import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { main, pollUntilReady, readinessBudgetMs } from "../src/cli.ts";
+import { main, pollUntilReady, readinessBudgetMs, resolveInstallTarget } from "../src/cli.ts";
 import { defaultGatewayPaths, writePrivateTextFile, type GatewayConfig } from "../src/config.ts";
 import { GATEWAY_VERSION } from "../src/installation.ts";
 import { serviceDefinition } from "../src/service.ts";
@@ -453,9 +453,10 @@ describe("per-command option table", () => {
         "--readiness-instance=short",
       ]),
     ).rejects.toThrow("--readiness-instance must be a 256-bit base64url value");
-    await expect(main(["install", "--allow=user@example.com", "--port=4317", "--no-start"])).rejects.toThrow(
-      "install requires --origin",
-    );
+    // `--no-start` is read last and refuses its value before anything touches the host.
+    await expect(
+      main(["install", "--origin=https://gateway.example.ts.net", "--allow=user@example.com", "--port=4317", "--no-start=yes"]),
+    ).rejects.toThrow("--no-start does not accept a value");
     await expect(main(["uninstall", "--no-stop=yes"])).rejects.toThrow("--no-stop does not accept a value");
     await expect(main(["rollback", "--to"])).rejects.toThrow("--to requires a value");
   });
@@ -526,10 +527,10 @@ describe("option arity and values", () => {
       await expect(main(argv)).rejects.toThrow(message);
     }
     // `--allow` is the one option that accumulates: repeating it must not be an arity error. The
-    // refusal here is the absent `--origin`, which is only reached once both values are accepted.
-    await expect(main(["install", "--allow=user@example.com", "--allow=other@example.com"])).rejects.toThrow(
-      "install requires --origin",
-    );
+    // refusal here is the `--no-start` value, which is only reached once both logins are accepted.
+    await expect(
+      main(["install", "--allow=user@example.com", "--allow=other@example.com", "--no-start=yes"]),
+    ).rejects.toThrow("--no-start does not accept a value");
   });
 
   test("refuses a bare positional argument after the command", async () => {
@@ -1306,6 +1307,71 @@ try {
     return [process.execPath, entry];
   });
 }
+
+describe("install target resolution", () => {
+  const status = {
+    BackendState: "Running",
+    Self: { DNSName: "gateway.example.ts.net.", UserID: 7 },
+    User: { "7": { LoginName: "user@example.com" } },
+  };
+  const detected = { publicOrigin: "https://gateway.example.ts.net", allowedLogins: ["user@example.com"] };
+  const installed = (mode: GatewayConfig["auth"]["mode"]) =>
+    ({
+      http: { publicOrigin: "https://gateway.example.ts.net:8443" },
+      auth: { mode, allowedLogins: ["user@example.com", "second@example.com"] },
+    }) as unknown as GatewayConfig;
+  const mustNotRead = async (): Promise<unknown> => {
+    throw new Error("Tailscale was consulted");
+  };
+
+  test("a first install reads both values from Tailscale, and an option overrides only its own", async () => {
+    const read = async () => status;
+    expect(await resolveInstallTarget(undefined, [], undefined, read)).toEqual(detected);
+    expect(await resolveInstallTarget("https://gateway.example.ts.net:8443", [], undefined, read)).toEqual({
+      ...detected,
+      publicOrigin: "https://gateway.example.ts.net:8443",
+    });
+    expect(await resolveInstallTarget(undefined, ["other@example.com"], undefined, read)).toEqual({
+      ...detected,
+      allowedLogins: ["other@example.com"],
+    });
+  });
+
+  test("a reinstall keeps the configured port and every allowed login without asking Tailscale", async () => {
+    const prior = installed("tailscale-serve");
+    expect(await resolveInstallTarget(undefined, [], prior, mustNotRead)).toEqual({
+      publicOrigin: prior.http.publicOrigin,
+      allowedLogins: prior.auth.allowedLogins,
+    });
+    expect(await resolveInstallTarget(undefined, ["other@example.com"], prior, mustNotRead)).toEqual({
+      publicOrigin: prior.http.publicOrigin,
+      allowedLogins: ["other@example.com"],
+    });
+  });
+
+  test("a development config never supplies production values", async () => {
+    expect(await resolveInstallTarget(undefined, [], installed("dev-localhost"), async () => status)).toEqual(detected);
+  });
+
+  test("never allows the placeholder login of a tagged host", async () => {
+    const tagged = {
+      ...status,
+      Self: { ...status.Self, Tags: ["tag:omp-session-gateway"] },
+      User: { "7": { LoginName: "tagged-devices" } },
+    };
+    await expect(resolveInstallTarget(undefined, [], undefined, async () => tagged)).rejects.toThrow("pass --allow");
+    expect(await resolveInstallTarget(undefined, ["user@example.com"], undefined, async () => tagged)).toEqual(detected);
+  });
+
+  test("refuses when Tailscale is absent, disconnected, or has no address or login", async () => {
+    for (const unusable of [undefined, {}, { ...status, BackendState: "NeedsLogin" }, { ...status, Self: { UserID: 7, DNSName: "" } }]) {
+      await expect(resolveInstallTarget(undefined, [], undefined, async () => unusable)).rejects.toThrow("pass --origin");
+    }
+    await expect(resolveInstallTarget(undefined, [], undefined, async () => ({ ...status, User: {} }))).rejects.toThrow(
+      "pass --allow",
+    );
+  });
+});
 
 describe("install runtime pruning", () => {
   test("a CLI start slower than the former five-second hang deadline still installs", async () => {
