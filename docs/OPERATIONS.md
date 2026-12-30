@@ -52,13 +52,15 @@ bun apps/gateway/src/cli.js install --origin https://host.example.ts.net --allow
 bun apps/gateway/src/cli.js serve-guidance
 ```
 
+A first install needs `--allow`, because the allowlist decides who can control sessions; without it, `install` stops and asks for one. If you omit `--origin`, a first install reads this host's address from `tailscale status` and prints it; pass `--origin` to use a port other than `443`. A reinstall keeps the value already in `config.json` for each option you omit.
+
 The installer writes or updates your private `config.json` ([13. Paths](#13-paths)), stages the verified runtime under `<stateDir>`, creates or retains `readiness-token` (a private loopback secret that proves service readiness to the CLI, separate from OMP's discovery tokens), registers and starts the user service, and activates the runtime once loopback readiness passes.
 
 It prints the `tailscale serve` command for your origin and does not change Tailscale, tailnet policy, or OMP settings. Complete sections 3 to 5 before running `status` and `doctor` in [6. Check the installation and open the app](#6-check-the-installation-and-open-the-app).
 
 The archive ships one bundled JavaScript CLI (`apps/gateway/src/cli.js`) plus static web assets and installs no shell alias. Throughout this guide, `omp-gateway <command>` is shorthand for `bun apps/gateway/src/cli.js <command>` run from the extracted release directory (or `bun "<stateDir>/installation/versions/<versionDirectory>/apps/gateway/src/cli.js" <command>` using `"versionDirectory"` from `<stateDir>/installation/current.json`):
 
-- `omp-gateway install --origin <https-origin> --allow <login> [--port <port>] [--no-start]` — Write or update `config.json` (`--origin` and `--allow` replace `http.publicOrigin` and `auth.allowedLogins`; repeat `--allow` for each login), stage the runtime, and register and start the user service unless `--no-start` is passed on an inactive service.
+- `omp-gateway install --allow <login> [--origin <https-origin>] [--port <port>] [--no-start]` — Write or update `config.json` (`--origin` and `--allow` replace `http.publicOrigin` and `auth.allowedLogins`; repeat `--allow` for each login; a reinstall may omit either to keep it), stage the runtime, and register and start the user service unless `--no-start` is passed on an inactive service.
 - `omp-gateway serve-guidance` — Print the `tailscale serve` command and policy reminder for the configured origin and loopback port.
 - `omp-gateway status` — Print JSON reporting whether the user service is installed, active, ready on loopback, and aligned with `installation/current.json`.
 - `omp-gateway doctor [--bundle] [--output <path>]` — Run the 18 base checks plus up to three conditional feature checks and exit non-zero if any check fails, or write a redacted `omp-gateway-diagnostics.tar` archive with `--bundle`.

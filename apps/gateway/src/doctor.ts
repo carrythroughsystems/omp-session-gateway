@@ -229,6 +229,17 @@ export function tailscaleSelfIp(value: unknown): string | undefined {
   );
 }
 
+export async function readTailscaleStatus(): Promise<unknown> {
+  return commandJson(["tailscale", "status", "--json"]);
+}
+
+/** The HTTPS origin this node reports, for `install` to use when `--origin` is omitted. */
+export function tailscaleInstallDefaults(value: unknown): { readonly origin?: string } {
+  if (property(value, "BackendState") !== "Running") return {};
+  const dnsName = property(property(value, "Self"), "DNSName");
+  return typeof dnsName === "string" && dnsName !== "" ? { origin: `https://${dnsName.replace(/\.$/u, "")}` } : {};
+}
+
 export async function gatewayReady(
   config: GatewayConfig,
   readinessToken: string,
