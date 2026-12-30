@@ -18,14 +18,21 @@ candidate, release qualification, signed publication, or installed-byte smoke
 for the new pin.
 
 <!-- release-generate:current:start -->
+## v0.16.0 preparation — not yet qualified or published
+
+**Prepared:** 2026-12-30. This release uses stock OMP v19.9.0 as its engineering baseline. The 3 changelog entries below record the changes since v0.15.0. Historical receipts do not qualify these bytes.
+
+- Planned qualification: Debian 13 x86-64; macOS 27.0 (26A428) arm64 in a Virtualization.framework guest (VirtualMac2,1, ADR-033); a disposable Windows Server 2025 host (the Administrator lifecycle and a fresh standard-user install); Chrome on the physical Pixel 10 Pro, including its background-Push lane; and real iPhone, iPad, and Galaxy devices in TestingBot's cloud. Every lane must pass against these exact signed bytes before stable promotion; the plan is not evidence.
+
+Published v0.15.0 remains the predecessor and current stable. The planned candidate tag is `v0.16.0-prealpha.1`; no qualification or publication is claimed. The stable lock stays unchanged until approval.
+<!-- release-generate:current:end -->
+
 ## Mainline v0.15.0 — published stable
 
-<!-- release-generate:publication:start -->
 **Updated:** 2026-12-18. [v0.15.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.15.0) was published at **2026-12-18T22:25:12Z** and is GitHub Latest. [Signed release workflow](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50400711249).
 
 **Stable source:** `811fdfb58f92d8d0ebd03090022294973fc7a484`.<br>
 **Stable archive SHA-256:** `f0368ec16aa1c43c0ba5358a8f9d96e3c0e516953c410b7e1647e6676949d62c`.
-<!-- release-generate:publication:end -->
 
 **Candidate:** [v0.15.0-prealpha.3](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.15.0-prealpha.3).<br>
 **Source:** `bc0946c512fd916fd3cea296dbeb69cae3aa6a13`.<br>
@@ -886,7 +893,6 @@ Schema 3 campaign 2026-12-18T21:08:39.178Z–2026-12-18T22:08:42.869Z; orchestra
 
 **Runtime equivalence gate:** the approval driver must compare a clean stable-channel build with the qualified candidate before merging. The receipt does not prove that later build comparison. Only release-info.json, SBOM.spdx.json, STABLE_RELEASE.lock.json and schemas/stable-release.schema.json may differ.
 
-<!-- release-generate:smoke:start -->
 ### Published-byte Studio/Pixel verification
 
 Recorded 2026-12-18. Published-byte smoke passed against the stable source and digest above. Stock OMP 19.8.2, binary SHA-256 `11dcfd7b38431e9b3e1a139969a1c9bb51dead13bb8383d19a4c14ea2123447d`; app asset `/assets/app.e4957f1aec07.js`.
@@ -926,8 +932,6 @@ Recorded 2026-12-18. Published-byte smoke passed against the stable source and d
 ```
 
 This smoke does not expand the candidate matrix or qualify bare-metal Mac, Windows, cloud browsers or background Push beyond their candidate lanes.
-<!-- release-generate:smoke:end -->
-<!-- release-generate:current:end -->
 
 ## v0.14.1 preparation — not yet qualified or published
 
