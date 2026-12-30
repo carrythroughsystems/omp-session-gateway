@@ -1,59 +1,59 @@
 {
   "repository": "https://github.com/can1357/oh-my-pi",
-  "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
-  "tree": "2b236c570bc1c391e33288646f71a39cc446f629",
-  "tag": "v19.8.2",
+  "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
+  "tree": "ff068482ddd22fadf8fcea66e7721e0d60952f6a",
+  "tag": "v19.8.16",
   "package": "@oh-my-pi/collab-web",
   "packageVersion": "16.3.6",
   "sourcePath": "packages/collab-web",
-  "observedAt": "2026-12-18",
+  "observedAt": "2026-12-29",
   "bunVersion": "1.4.4",
   "schemaVersion": 1,
   "additionalSources": [
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "sourcePath": "packages/utils/src/marked.ts",
       "vendoredPath": "src/vendor/pi-utils/marked.ts",
       "blob": "75369d2cdb83f360ade03cafa325858ef631bce6"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "sourcePath": "packages/utils/src/marked/core.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/core.ts",
       "blob": "a19bb910de6a8469542ee8495e7e8f2c1c193147"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "sourcePath": "packages/utils/src/marked/inline-closers.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/inline-closers.ts",
       "blob": "64b20c31021101186964f4d146895aee65929c71"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "sourcePath": "packages/utils/src/marked/inline-text.ts",
       "vendoredPath": "src/vendor/pi-utils/marked/inline-text.ts",
       "blob": "f2072e9036048ef86d479cf2336336e7f893329b"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "sourcePath": "packages/utils/src/marked-list.ts",
       "vendoredPath": "src/vendor/pi-utils/marked-list.ts",
       "blob": "f7fd8fb4ab5147576345f9427f9b8c05c4bf7fd0"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "sourcePath": "packages/utils/src/math-delimiters.ts",
       "vendoredPath": "src/vendor/pi-utils/math-delimiters.ts",
       "blob": "ad2211662bf42320ead7343e0a3827f3b138cb60"
@@ -62,14 +62,14 @@
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/bytes.ts",
       "vendoredPath": "src/vendor/pi-utils/bytes.ts",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "blob": "ea4c3758e26351278ea9821a4a5bc66db34bb34e"
     },
     {
       "package": "@oh-my-pi/pi-utils",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "sourcePath": "packages/utils/src/spill-url.ts",
       "vendoredPath": "src/vendor/pi-utils/spill-url.ts",
       "blob": "75450326e7996342ef48164664f06a8842558396"
@@ -78,48 +78,48 @@
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/aes-gcm.ts",
       "vendoredPath": "src/vendor/pi-utils/aes-gcm.ts",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "blob": "60b17996502d1c223c61e83335c14a502f260881"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/view-split.ts",
       "vendoredPath": "src/vendor/pi-utils/view-split.ts",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "blob": "06374aeb82adadbe0b4536e9cf463b16b9058feb"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/json.ts",
       "vendoredPath": "src/vendor/pi-utils/json.ts",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "blob": "0a9bf4df9822f4df63421905e8813562b06b3383"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/format.ts",
       "vendoredPath": "src/vendor/pi-utils/format.ts",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
-      "blob": "5e7fea4d6714e74af60558c01b30b1de29873ac5"
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
+      "blob": "d098ef4f7889a2c7009ce95e905d49127b803aef"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/ansi-escape.ts",
       "vendoredPath": "src/vendor/pi-utils/ansi-escape.ts",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "blob": "6a49dd3de6fcba107d01cab9576fb9cb252db56c"
     },
     {
       "package": "@oh-my-pi/pi-utils",
       "sourcePath": "packages/utils/src/edit-input-paths.ts",
       "vendoredPath": "src/vendor/pi-utils/edit-input-paths.ts",
-      "packageVersion": "19.8.2",
-      "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+      "packageVersion": "19.8.16",
+      "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
       "blob": "a2389b78a53d88df6172b3000a591a7755faa48d"
     }
   ],

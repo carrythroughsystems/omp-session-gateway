@@ -42,6 +42,14 @@ Cite the merged general-purpose collaboration and discovery contribution ([PR #1
 
 Entries below are dated upstream compatibility reviews and are kept as written.
 
+### v19.8.16 — 2026-12-29
+
+`v19.8.16` (`83588ff44170f7d425c20e3d09a708fb8ee18a76`, tree `ff068482ddd22fadf8fcea66e7721e0d60952f6a`) leaves `collab/registry.ts`, `collab/settings.ts`, and [`docs/collab.md`](https://github.com/can1357/oh-my-pi/blob/v19.8.16/docs/collab.md) byte-identical to `v19.8.2`. `COLLAB_PROTO` stays at 3; `packages/wire/src` changes only `tsp.ts`. The minimum host remains `18.1.20`. Official npm tarballs supply the Darwin arm64 and Windows x64 native pins.
+
+The host now sends guests a warning `notice` when a retry switches models. The embedded browser client already renders `notice` events. Separately, OMP's own terminal guest no longer runs local side questions or retried turns, and its scheduled prompts wait while it mirrors the host. That change does not affect the browser client.
+
+The [Upstream OMP canary (run 52565904569)](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/52565904569) passed on Linux and Windows at `19.8.16`. This engineering review does not qualify a release.
+
 ### v19.8.2 — 2026-12-18
 
 `v19.8.2` (`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree `2b236c570bc1c391e33288646f71a39cc446f629`) keeps registry v1, discovery paths and native IPC query framing, `collab.autoStart`, `COLLAB_PROTO` 3 and the relay envelope unchanged. `inputKind` is optional and additive (see [upstream registry docs](https://github.com/can1357/oh-my-pi/blob/v19.8.2/docs/collab.md)); the pin keeps the `18.1.20` minimum and does not consume the new field. Official native tarballs supply the Darwin arm64 and Windows x64 pins.

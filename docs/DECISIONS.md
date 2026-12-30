@@ -983,6 +983,17 @@ published v0.7.6 remains qualified on v18.8.9.
 
 ---
 
+**Engineering baseline update (2026-12-29):** Pin stock OMP and the embedded client
+to `v19.8.16` (`83588ff44170f7d425c20e3d09a708fb8ee18a76`, tree
+`ff068482ddd22fadf8fcea66e7721e0d60952f6a`). Collab-web remains `16.3.6`;
+pi-wire is `19.8.16`. The registry, `collab.autoStart`, and upstream `docs/collab.md`
+are unchanged from `v19.8.2`. `COLLAB_PROTO` stays at 3, the host floor stays at
+`18.1.20`, and the browser already renders the host's new retry model-switch warnings
+as `notice` events. The [baseline review](UPSTREAM_STRATEGY.md#v19816--2026-12-29)
+records the source comparison and passing Linux and Windows canary, not release qualification.
+
+---
+
 **Engineering baseline update (2026-12-18):** Pin stock OMP and the embedded client
 to `v19.8.2` (`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree
 `2b236c570bc1c391e33288646f71a39cc446f629`). Collab-web remains `16.3.6`;

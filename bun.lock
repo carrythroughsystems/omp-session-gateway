@@ -39,7 +39,7 @@
       "name": "@omp-session-gateway/collab-client",
       "version": "0.15.0",
       "dependencies": {
-        "@oh-my-pi/pi-wire": "19.8.2",
+        "@oh-my-pi/pi-wire": "19.8.16",
         "katex": "0.19.1",
         "lucide-react": "1.88.0",
         "react": "19.3.1",
@@ -92,7 +92,7 @@
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
 
-    "@oh-my-pi/pi-wire": ["@oh-my-pi/pi-wire@19.8.2", "", {}, "sha512-hPlaRUg1Q6HHNLNpmLqO+PmbSvda8Epm9YtQ+Wd5TVq3OriAJ0xNBCpxSVYGfHRgIP/7WWRtYJIlwALSVLKuMw=="],
+    "@oh-my-pi/pi-wire": ["@oh-my-pi/pi-wire@19.8.16", "", {}, "sha512-44rmaowtbqzcFdFxpQynpOl+jm03R9fbYWM0XVOnNz1BcWyyRMST05QcROO5OHpYnpEfaM82g+BnLyWBNUSu4A=="],
 
     "@omp-session-gateway/collab-client": ["@omp-session-gateway/collab-client@workspace:packages/collab-client"],
 

@@ -12,9 +12,9 @@ source locations, and required attributions are included at the stated archive p
 
 ## Bundled runtime dependencies
 
-### @oh-my-pi/pi-wire@19.8.2
+### @oh-my-pi/pi-wire@19.8.16
 
-- Source: <https://github.com/can1357/oh-my-pi/tree/v19.8.2/packages/wire>
+- Source: <https://github.com/can1357/oh-my-pi/tree/v19.8.16/packages/wire>
 - License: MIT
 - Copyright: Copyright (c) 2025-2026 Can Bölük; Copyright (c) 2026 Stencil Labs, Inc.
 - License text: `licenses/runtime/@oh-my-pi__pi-wire/LICENSE`
@@ -187,8 +187,8 @@ source locations, and required attributions are included at the stated archive p
 
 ### @oh-my-pi/collab-web@16.3.6
 
-- Source: <https://github.com/can1357/oh-my-pi/tree/e3b95344b3f24c7bbe42c9e482b05419cd337a00/packages/collab-web>
-- Pinned source: tag `v19.8.2`, commit `e3b95344b3f24c7bbe42c9e482b05419cd337a00`
+- Source: <https://github.com/can1357/oh-my-pi/tree/83588ff44170f7d425c20e3d09a708fb8ee18a76/packages/collab-web>
+- Pinned source: tag `v19.8.16`, commit `83588ff44170f7d425c20e3d09a708fb8ee18a76`
 - License: MIT
 - Copyright: Copyright (c) 2025 Mario Zechner; Copyright (c) 2025-2026 Can Bölük; Copyright (c) 2026 Stencil Labs, Inc.
 - License text: `licenses/collab-web/LICENSE`
@@ -210,9 +210,9 @@ source locations, and required attributions are included at the stated archive p
   The edit summary adapts `packages/stats/src/sloppy-history.ts` from that source (MIT, with the
   same license bytes reproduced in `licenses/runtime/@oh-my-pi__pi-wire/LICENSE`).
 
-### @oh-my-pi/pi-utils@19.8.2 — vendored pure helpers only
+### @oh-my-pi/pi-utils@19.8.16 — vendored pure helpers only
 
-- Source: <https://github.com/can1357/oh-my-pi/tree/e3b95344b3f24c7bbe42c9e482b05419cd337a00/packages/utils/src>
+- Source: <https://github.com/can1357/oh-my-pi/tree/83588ff44170f7d425c20e3d09a708fb8ee18a76/packages/utils/src>
 - Exact source files: `marked.ts`, `marked/core.ts`, `marked/inline-closers.ts`,
   `marked/inline-text.ts`, `marked-list.ts`, `math-delimiters.ts`, `bytes.ts`, `spill-url.ts`,
   `aes-gcm.ts`, `view-split.ts`, `json.ts`, `format.ts`, `ansi-escape.ts`, and `edit-input-paths.ts`,
