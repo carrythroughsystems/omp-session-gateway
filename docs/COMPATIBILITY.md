@@ -37,7 +37,7 @@ See [Status vocabulary](#status-vocabulary) for the definitions of **Tested**, *
 ## Current claim
 
 <!-- release-generate:release:start -->
-v0.16.0 is qualified for stable promotion; publication is pending. [Release v0.16.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.16.0). Signed candidate v0.16.0-prealpha.3; source 0e084225ba0d9077d226b90b33621bfb4f6adc82; archive SHA-256 13ae8c5f9c03fa068f971caf05e3ac70a653919888fb82069096170e0a4a8514. Published v0.15.0 remains the predecessor. Stock OMP v19.9.0 (b07ddb6ca52430f54152e66b4212a3b8d524171b), Bun 1.4.5. All thirteen lanes passed; attempt counts and measured evidence are in the [release ledger](RELEASE_STATUS.md). Stable publication and published-byte smoke are pending.
+Stable v0.16.0 is published as immutable GitHub Latest. [Release v0.16.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.16.0). Signed candidate v0.16.0-prealpha.3; source 0e084225ba0d9077d226b90b33621bfb4f6adc82; archive SHA-256 13ae8c5f9c03fa068f971caf05e3ac70a653919888fb82069096170e0a4a8514. Published v0.15.0 remains the predecessor. Stock OMP v19.9.0 (b07ddb6ca52430f54152e66b4212a3b8d524171b), Bun 1.4.5. All thirteen lanes passed; attempt counts and measured evidence are in the [release ledger](RELEASE_STATUS.md). The separate published-byte smoke passed; it does not expand the candidate matrix.
 <!-- release-generate:release:end -->
 
 Mac host qualification runs in a Virtualization.framework guest (`VirtualMac2,1`), which does not exercise bare-metal firmware, FileVault unlock, physical sleep/wake, or startup before login ([ADR-033](DECISIONS.md#adr-033--retain-a-macos-virtual-machine-as-the-campaign-mac)).
