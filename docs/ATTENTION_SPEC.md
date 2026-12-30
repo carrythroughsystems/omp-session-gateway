@@ -134,7 +134,7 @@ Ordering and restart reconciliation span the service worker (`packages/protocol/
 ### Badge and All clear
 
 - App badge and persistent last-known asks: the badge counts known alertable requests across `local` and selected `current` or `stale` sources. Each source's last-known asks (persisted in IndexedDB across app and phone restarts from the last fresh snapshot plus subsequent pushes and clears; cleared asks are never counted again) remain counted during an outage, and `count === 0` with `complete: false` shows the platform's unnumbered marker instead of clearing.
-- Directory `All clear` gating: **All clear** renders only when every host in scope has a fresh snapshot, every selected alert source globally is `Covered`, and zero requests are waiting or held.
+- Directory `All clear` gating: **All clear** renders only when every host in scope has a fresh snapshot, every selected alert source globally is `Covered`, and zero requests are waiting or held. After an answer, the bar in the open session says `all clear` only when no request in scope is waiting or held.
 - Incomplete coverage summary: uncovered selected alert sources show **Host coverage incomplete** (`Known work only. Alerts unavailable for <hosts>.`, even if a snapshot poll also failed); otherwise failed or in-flight snapshot polls show `N of M hosts up to date. Other sessions may be missing.` (or `Refreshing the rest.`) while `#fleet-status` names each unavailable remote host row separately.
 
 ### Taps
