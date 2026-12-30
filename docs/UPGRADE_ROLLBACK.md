@@ -8,17 +8,17 @@ Upgrades from `v0.4.0` and later run in place over the active user service. For 
 
 Below, `omp-gateway <command>` is shorthand for `bun apps/gateway/src/cli.js <command>` run from the extracted release directory.
 
-1. Download and verify the latest release archive ([Verify a published build](RELEASE.md#verify-a-published-build)), and check `<configDir>/config.json` ([Paths](OPERATIONS.md#13-paths)) if you need to look up your existing `http.publicOrigin` or `auth.allowedLogins`.
-2. Extract the archive and run `install` with your `--origin` and `--allow` values (`--origin` and `--allow` replace `http.publicOrigin` and `auth.allowedLogins`, so pass `--allow` once per allowed login), then check `status` and `doctor`.
+1. Download and verify the latest release archive ([Verify a published build](RELEASE.md#verify-a-published-build)).
+2. Extract the archive, run `install` without options, then check `status` and `doctor`. `install` keeps your configured `http.publicOrigin` and `auth.allowedLogins`. To change the origin, pass `--origin`. To change the allowlist, pass `--allow` once for every login you want to allow, because it replaces the whole list.
+
+   If the archive is v0.16.0 or earlier, `install` needs both options every time: look up your current values in `<configDir>/config.json` ([Paths](OPERATIONS.md#13-paths)) and pass `--allow` once per allowed login.
 
 On Linux and macOS:
 
 ```sh
 tar -xf omp-session-gateway-*-bun.tar
 cd omp-session-gateway-*-bun
-bun apps/gateway/src/cli.js install \
-  --origin https://host.example.ts.net \
-  --allow you@example.com
+bun apps/gateway/src/cli.js install
 bun apps/gateway/src/cli.js status
 bun apps/gateway/src/cli.js doctor
 ```
@@ -28,7 +28,7 @@ On Windows in PowerShell (one command per line):
 ```powershell
 tar -xf (Get-Item omp-session-gateway-*-bun.tar).Name
 cd omp-session-gateway-*-bun
-bun apps/gateway/src/cli.js install --origin https://host.example.ts.net --allow you@example.com
+bun apps/gateway/src/cli.js install
 bun apps/gateway/src/cli.js status
 bun apps/gateway/src/cli.js doctor
 ```
@@ -105,21 +105,10 @@ Before restoring `config.pre-rollback.json`, confirm the release you are install
    Remove-Item -LiteralPath "$env:LOCALAPPDATA\OMP Session Gateway\config.pre-rollback.json" -Force
    ```
 
-3. Re-run `install` and `doctor` to apply the restored configuration, restart the service, and confirm all checks pass, then reload **OMP Sessions** on your phone:
-
-   On Linux and macOS:
+3. Re-run `install` and `doctor` to apply the restored configuration, restart the service, and confirm all checks pass, then reload **OMP Sessions** on your phone. If the target release is v0.16.0 or earlier, also pass `--origin` and one `--allow` per login, using the values in the restored file:
 
    ```sh
-   bun apps/gateway/src/cli.js install \
-     --origin https://host.example.ts.net \
-     --allow you@example.com
-   bun apps/gateway/src/cli.js doctor
-   ```
-
-   On Windows in PowerShell:
-
-   ```powershell
-   bun apps/gateway/src/cli.js install --origin https://host.example.ts.net --allow you@example.com
+   bun apps/gateway/src/cli.js install
    bun apps/gateway/src/cli.js doctor
    ```
 

@@ -34,7 +34,7 @@
   // Optional Tern creation is absent by default. To opt in on this execution host,
   // add a comma after speech, uncomment the block below, strip // comments when writing
   // strict JSON to <configDir>/config.json, replace the synthetic paths (and remove "window": "2" unless
-  // targeting a second open Tern window), and re-run bun apps/gateway/src/cli.js install --origin <origin> --allow <login>.
+  // targeting a second open Tern window), and re-run bun apps/gateway/src/cli.js install.
   // Working-copy paths must equal
   // their realpath; profile.env is the complete CLI child environment (not merged with
   // process.env) and requires absolute HOME and PATH. Configure OMP inside Tern with

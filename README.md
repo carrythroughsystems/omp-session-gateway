@@ -98,7 +98,7 @@ bun apps/gateway/src/cli.js install \
 bun apps/gateway/src/cli.js serve-guidance
 ```
 
-A first install needs `--allow`. If you omit `--origin`, it reads this host's address from `tailscale status` and prints it. A reinstall keeps the configured value of any option you omit.
+A first install needs `--allow`. If you omit `--origin`, it reads this host's address from `tailscale status` and prints it. A reinstall keeps the configured value of any option you omit. v0.16.0 and earlier need both options every time.
 
 On Windows, use the [PowerShell steps in Operations](docs/OPERATIONS.md#2-cli-and-daemon-installation): one line per command, no `\` continuations.
 

@@ -52,7 +52,7 @@ bun apps/gateway/src/cli.js install --origin https://host.example.ts.net --allow
 bun apps/gateway/src/cli.js serve-guidance
 ```
 
-A first install needs `--allow`, because the allowlist decides who can control sessions; without it, `install` stops and asks for one. If you omit `--origin`, a first install reads this host's address from `tailscale status` and prints it; pass `--origin` to use a port other than `443`. A reinstall keeps the value already in `config.json` for each option you omit.
+A first install needs `--allow`, because the allowlist decides who can control sessions; without it, `install` stops and asks for one. If you omit `--origin`, a first install reads this host's address from `tailscale status` and prints it; pass `--origin` to use a port other than `443`. A reinstall keeps the value already in `config.json` for each option you omit. v0.16.0 and earlier need both options every time.
 
 The installer writes or updates your private `config.json` ([13. Paths](#13-paths)), stages the verified runtime under `<stateDir>`, creates or retains `readiness-token` (a private loopback secret that proves service readiness to the CLI, separate from OMP's discovery tokens), registers and starts the user service, and activates the runtime once loopback readiness passes.
 
@@ -264,10 +264,10 @@ Prerequisites: Both gateways pass [6. Check the installation and open the app](#
    }
    ```
 
-3. On each edited host, re-run `install` with that host's `--origin` and every allowed `--allow` login to validate `config.json` and restart the service:
+3. On each edited host, re-run `install` to validate `config.json` and restart the service. Without options, it keeps that host's origin and allowlist:
 
    ```sh
-   bun apps/gateway/src/cli.js install --origin https://studio.example.ts.net --allow you@example.com
+   bun apps/gateway/src/cli.js install
    ```
 
 4. Run `bun apps/gateway/src/cli.js doctor` on each host, reload **OMP Sessions** on your phone so it fetches the updated `GET /api/v1/client-config`, and choose **All hosts** or **Workstation** in the **Host** picker to confirm remote sessions load without an error row ([Multiple hosts](USAGE.md#multiple-hosts)).
@@ -297,7 +297,7 @@ Prerequisites: The home gateway stays awake on the tailnet, the remote host is l
 2. Apply the configuration and verify that `doctor` reports `"fleetNotificationsHealthy": true`:
 
    ```sh
-   bun apps/gateway/src/cli.js install --origin https://studio.example.ts.net --allow you@example.com
+   bun apps/gateway/src/cli.js install
    bun apps/gateway/src/cli.js doctor
    ```
 
@@ -328,7 +328,7 @@ Prerequisites: The source host already lists the home gateway's exact origin in 
 2. Apply the configuration and verify that `doctor` reports `"notificationGrantsHealthy": true`:
 
    ```sh
-   bun apps/gateway/src/cli.js install --origin https://workstation.example.ts.net --allow you@example.com
+   bun apps/gateway/src/cli.js install
    bun apps/gateway/src/cli.js doctor
    ```
 
@@ -368,7 +368,7 @@ To recover when `fleetNotificationsHealthy` or `notificationGrantsHealthy` is `f
    Move-Item -LiteralPath "$env:LOCALAPPDATA\OMP Session Gateway\state\fleet-notifications.json" -Destination <private-backup-path>
    ```
 
-3. Re-run `omp-gateway install --origin <origin> --allow <login>` to restart the service, confirm `omp-gateway doctor` exits `0`, and if grants were replaced, tap **Reconnect** under **Hosts** in **OMP Sessions** ([Alerts from other hosts](USAGE.md#alerts-from-other-hosts)).
+3. Re-run `omp-gateway install` to restart the service, confirm `omp-gateway doctor` exits `0`, and if grants were replaced, tap **Reconnect** under **Hosts** in **OMP Sessions** ([Alerts from other hosts](USAGE.md#alerts-from-other-hosts)).
 
 ## 9. Tern session creation
 
@@ -453,18 +453,8 @@ Warning — trust boundary: Enabling `tern` lets allowed Tailscale logins — in
 
 3. Apply the configuration and restart the user service (each restart generates a fresh options `revision` UUID):
 
-   On Linux and macOS:
-
    ```sh
-   bun apps/gateway/src/cli.js install \
-     --origin https://host.example.ts.net \
-     --allow you@example.com
-   ```
-
-   On Windows in PowerShell:
-
-   ```powershell
-   bun apps/gateway/src/cli.js install --origin https://host.example.ts.net --allow you@example.com
+   bun apps/gateway/src/cli.js install
    ```
 
 4. Run `doctor` and confirm the JSON report includes `"ternAvailable": true` and exits `0`:
@@ -518,7 +508,7 @@ If `session-creations.json` is corrupt, exceeds 512 KiB, uses an unknown version
    Move-Item -LiteralPath "$env:LOCALAPPDATA\OMP Session Gateway\state\session-creations.json" -Destination <private-backup-path>
    ```
 
-3. Re-run `omp-gateway install --origin <origin> --allow <login>` to restart the service, then run `omp-gateway doctor` to confirm `"ternAvailable": true`. Moving `session-creations.json` clears the 24-hour idempotency history, so do not replay an older creation request afterward.
+3. Re-run `omp-gateway install` to restart the service, then run `omp-gateway doctor` to confirm `"ternAvailable": true`. Moving `session-creations.json` clears the 24-hour idempotency history, so do not replay an older creation request afterward.
 
 Managed `rollback` removes `tern` from `config.json` after saving `<configDir>/config.pre-rollback.json` and leaves `session-creations.json` and running Tern tabs untouched; see [Tern creation on every managed rollback](UPGRADE_ROLLBACK.md#tern-creation-on-every-managed-rollback).
 
@@ -528,10 +518,10 @@ Managed `rollback` removes `tern` from `config.json` after saving `<configDir>/c
 To update the gateway to a newer release:
 
 1. Download and verify the latest release archive ([Verify a published build](RELEASE.md#verify-a-published-build)).
-2. Extract the archive and run the `install` command from [2. CLI and daemon installation](#2-cli-and-daemon-installation) with your production `--origin` and `--allow` flags.
+2. Extract the archive and run `bun apps/gateway/src/cli.js install` from the new extraction directory. If the archive is v0.16.0 or earlier, also pass your `--origin` and one `--allow` per allowed login.
 3. Run `bun apps/gateway/src/cli.js status` and `bun apps/gateway/src/cli.js doctor` from the new extraction directory and confirm all checks are `true`.
 
-`install` preserves your existing port unless `--port` is given, `http.hostname`, `http.trustedDashboardOrigins`, `registry` settings, authored `omp` overrides, `fleet`, `speech`, `tern`, `notifications`, and `auth.trustIdentityWithoutTailnetDevice` when `true`, along with `readiness-token` and state files under `<stateDir>`, switching the active runtime only after authenticated loopback readiness passes.
+`install` preserves `http.publicOrigin`, `auth.allowedLogins`, and `http.port` unless you pass `--origin`, `--allow`, or `--port`. It always preserves `http.hostname`, `http.trustedDashboardOrigins`, `registry` settings, authored `omp` overrides, `fleet`, `speech`, `tern`, `notifications`, and `auth.trustIdentityWithoutTailnetDevice` when `true`, along with `readiness-token` and state files under `<stateDir>`, and switches the active runtime only after authenticated loopback readiness passes.
 
 Running `omp` sessions do not need to be restarted; the next discovery poll repopulates the directory within `registry.heartbeatSeconds` (default `10` seconds).
 
@@ -579,7 +569,7 @@ It excludes capabilities, tokens, headers, logins, tailnet names, session titles
 | Symptom | Cause | What to do |
 |---|---|---|
 | No sessions appear in **Sessions** | `collab.autoStart` is `off`, `omp` started before the change, `omp` `< 18.1.20`, or `omp.discoveryDir` mismatches `PI_CONFIG_DIR`. | Set `omp config set collab.autoStart control`, start a new `omp` process, and check `compatibility` and `discoveryReadable` in `doctor`. |
-| `403`, **Access withdrawn**, or `This identity can no longer access the session.` | Tagged device (`tag:...`), login missing from `auth.allowedLogins`, or direct port `4317` access without Serve. | Sign in on a user-owned device, open the `https://` Serve origin, and re-run `omp-gateway install` if your login changed. |
+| `403`, **Access withdrawn**, or `This identity can no longer access the session.` | Tagged device (`tag:...`), login missing from `auth.allowedLogins`, or direct port `4317` access without Serve. | Sign in on a user-owned device and open the `https://` Serve origin. If your login changed, re-run `omp-gateway install` with `--allow` for every login you want to allow; without `--allow`, it keeps the old list. |
 | `loopbackTrustSound: false` (and `listenerLoopbackOnly: false`) | `tailscaled` runs in `--tun=userspace-networking` mode without a kernel TUN interface. | Reconfigure Tailscale on the host for kernel TUN mode, restart Tailscale, and re-run `omp-gateway doctor`. |
 | `serveMapping: false` | `tailscale serve` is unset or proxies the wrong external HTTPS or loopback port. | Run `omp-gateway serve-guidance`, execute the printed `tailscale serve --bg ...` command, and check `funnelDisabled: true`. |
 | `That session changed or expired. Try again.`, `That notification changed or expired. Choose a current session.`, or `Session ended` | The session advanced its generation (OMP's counter incremented when a session is replaced), the request cleared at the desktop, or `omp` exited. | Tap **Sessions** or **Back to Sessions** and open a current row if the session is running. |
@@ -631,7 +621,7 @@ The gateway reads each discovery file's `endpoint` field verbatim because OMP ca
 |---|---|---|---|
 | `http.hostname` | `"127.0.0.1"` | `"127.0.0.1"` or `"::1"` | Loopback bind address. |
 | `http.port` | `4317` | Integer `1`–`65535` | Loopback HTTP port behind Tailscale Serve. |
-| `http.publicOrigin` | Set by `--origin` | Canonical `https://` origin (`http://` loopback in `dev-localhost`) | External Tailscale Serve origin. |
+| `http.publicOrigin` | Set by `--origin`, or read from Tailscale on a first install | Canonical `https://` origin (`http://` loopback in `dev-localhost`) | External Tailscale Serve origin. |
 | `http.trustedDashboardOrigins` | `[]` | `0`–`8` unique origins, `!= http.publicOrigin` | Home origins allowed cross-origin access. |
 | `auth.mode` | `"tailscale-serve"` | `"tailscale-serve"` or `"dev-localhost"` | Serve identity check or local loopback dev mode. |
 | `auth.allowedLogins` | Set by `--allow` | `1+` strings (`1`–`320` chars, no `*`) | Lowercased `Tailscale-User-Login` allowlist. |
