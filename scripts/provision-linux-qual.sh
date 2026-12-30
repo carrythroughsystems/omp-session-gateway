@@ -1266,10 +1266,16 @@ show "source commit / mainline tree" "${OMP_SOURCE_COMMIT:0:12} / ${OMP_SOURCE_T
 cd "$omp_root"
 test "$(~/.bun/bin/bun --version)" = "$BUN_VERSION"
 ~/.bun/bin/bun install --frozen-lockfile
+# `bun check` is part of Bun, so OMP's check runs on the Bun that OMP's verified tree names for its
+# own CI. Installing and building stay on the gateway's pin.
+check_bun_version="$(tr -d '[:space:]' <.bun-version)"
 mkdir -p "$native_fixture"
-printf '%s\n' "{\"private\":true,\"dependencies\":{\"@oh-my-pi/pi-natives\":\"${OMP_VERSION}\"}}" \
+printf '%s\n' "{\"private\":true,\"dependencies\":{\"@oh-my-pi/pi-natives\":\"${OMP_VERSION}\",\"@oven/bun-linux-x64-baseline\":\"${check_bun_version}\"}}" \
   >"$native_fixture/package.json"
 (cd "$native_fixture" && ~/.bun/bin/bun install)
+check_bun="$native_fixture/node_modules/@oven/bun-linux-x64-baseline/bin"
+test "$("$check_bun/bun" --version)" = "$check_bun_version"
+show "OMP check bun" "$check_bun_version"
 native_dir="$native_fixture/node_modules/@oh-my-pi/pi-natives-linux-x64"
 native_file="$(jq -er '.main | ltrimstr("./") | select(test("^pi_natives\\.linux-x64(?:-baseline)?\\.node$"))' \
   "$native_dir/package.json")"
@@ -1277,7 +1283,7 @@ cp "$native_dir/$native_file" "packages/natives/native/$native_file"
 
 # Bound independently from the 50-minute workflow deadline so a stalled upstream suite leaves
 # enough time for the always-run droplet teardown.
-timeout 1500 ~/.bun/bin/bun run ci:check:full
+PATH="$check_bun:$PATH" timeout 1500 bun run ci:check:full
 ~/.bun/bin/bun --cwd=packages/coding-agent run build
 test "$(packages/coding-agent/dist/omp --version)" = "omp/${OMP_VERSION}"
 
