@@ -2241,8 +2241,8 @@ test("an armed badge read waits in the worker across a freeze and answers inside
     ticks[1]!();
     expect(await settled.settle()).toEqual({ matched: false,
       observation: { count: 2, complete: true, call: { method: "setAppBadge", arguments: 1, argument: 2 } } });
-    // A worker that loses the observer ends a pending wait on its next tick, typed: the badge
-    // calls of a restarted worker ran unobserved and no later read can recover them.
+    // A worker that loses the observer ends a pending wait on its next tick, typed: its later
+    // badge calls ran unobserved and no read can recover them.
     const unpatched = runtime.fleet.expectBadge(0, true);
     delete self.__ompQualificationBadge;
     ticks[2]!();
@@ -2251,11 +2251,15 @@ test("an armed badge read waits in the worker across a freeze and answers inside
       operation: "read_only", observations: {} });
     expect(restarted.evidence.observations).toEqual({});
     expect(restarted.cause.message).toBe("Fleet badge observer lost: the worker restarted after it was armed");
-    // Armed against a worker that already restarted: the same verdict at once, without a tick.
-    const fresh = await runtime.fleet.expectBadge(2, true).settle().catch(error => error);
-    expect(fresh.evidence).toMatchObject({ class: "harness", reason: "invalid_evidence", observations: {} });
-    expect(fresh.cause.message).toBe(restarted.cause.message);
-    expect(ticks).toHaveLength(3);
+    // Armed after Chrome released the worker (v0.16.0-prealpha.2): the wait runs first in the next
+    // worker, installs the observer there, and sees the badge its push sets.
+    navigator.setAppBadge = () => Promise.resolve();
+    navigator.clearAppBadge = () => Promise.resolve();
+    const fresh = runtime.fleet.expectBadge(2, true);
+    await navigator.setAppBadge(2);
+    ticks[3]!();
+    expect(await fresh.settle()).toEqual({ matched: true,
+      observation: { count: 2, complete: true, call: { method: "setAppBadge", arguments: 1, argument: 2 } } });
     // A lost transport is the lane's typed read-only transport failure, not an assertion.
     broken = true;
     const lost = await runtime.fleet.expectBadge(1, true).settle().catch(error => error);

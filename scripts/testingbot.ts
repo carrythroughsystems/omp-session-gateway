@@ -12,7 +12,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { isRecord } from "../packages/collab-client/upstream/src/tool-render/util.ts";
-import { readProvider } from "./provider-read.ts";
+import { abortablePause, readProvider } from "./provider-read.ts";
 import { parseRetainedVendorJson, RetainedVendorJsonError } from "./device-cloud-record-json.ts";
 import { TESTINGBOT_SESSION_ID, WebDriverError, type WebDriverSession } from "./device-cloud-webdriver.ts";
 import {
@@ -215,8 +215,27 @@ export class TestingBotNativeSession {
       isRecord(element) && typeof element[ELEMENT] === "string" ? [element[ELEMENT]] : []);
   }
 
-  async click(element: string): Promise<void> {
-    await this.session.command("tap", "POST", `/element/${encodeURIComponent(element)}/click`, {});
+  /**
+   * Taps the element `predicate` finds, waiting up to `timeoutMs` for it, and returns whether it
+   * appeared. iOS can redraw a screen between the lookup and the tap; a stale reference means no tap
+   * landed, so the element is looked up again.
+   */
+  async tap(predicate: string, timeoutMs = 0): Promise<boolean> {
+    const deadline = Date.now() + timeoutMs;
+    for (let stale = 0; ;) {
+      const element = await this.find(predicate);
+      if (element === undefined) {
+        if (Date.now() >= deadline) return false;
+      } else {
+        try {
+          await this.session.command("tap", "POST", `/element/${encodeURIComponent(element)}/click`, {});
+          return true;
+        } catch (error) {
+          if (!(error instanceof WebDriverError) || error.code !== "stale element reference" || ++stale >= 5) throw error;
+        }
+      }
+      await abortablePause(1_000, this.signal);
+    }
   }
 
   async pressHome(): Promise<void> {

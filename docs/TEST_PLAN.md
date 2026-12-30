@@ -895,9 +895,13 @@ that follows an ask, clear or coordinator restart while the page is closed is ar
 action. Its worker-side wait is already in flight when the push thaws Chrome and answers inside
 that thaw; it counts only ticks the worker runs, so a frozen process cannot spend its budget. An
 unmatched answer falls back to the ordinary read and its diagnostics (`v0.10.1-prealpha.2` lost
-`fleet_restart_verified` when that later read found all six Chrome processes frozen). A worker
-without the observer was restarted after it was armed: its badge calls ran unobserved and no later
-read can recover them, so the wait fails typed at once instead of reading until Chrome refreezes.
+`fleet_restart_verified` when that later read found all six Chrome processes frozen). Chrome can
+release the worker while the page is closed. A wait armed after that stays queued on the held
+session and runs in the next worker before the push that starts it. It installs the observer there
+first, so that push's badge call is still observed, and logs `android-fleet-observer:`
+(`v0.16.0-prealpha.2` lost `fleet_restart_verified` when Chrome released the worker 16 s into the
+quiet window). A wait already running when its worker stops cannot answer. It ends at its
+240-second bound and fails typed, as does a worker that loses the observer some other way.
 The restart phase carries its verified badge across the closed-page quiet window only when a
 complete, healthy coordinator telemetry window records zero sends, acknowledgements and failures
 globally; any push activity or unavailable telemetry requires a fresh worker evaluation.
@@ -1036,7 +1040,10 @@ The device-cloud lane (`scripts/device-cloud-qualification.test.ts`) runs agains
 - progress refuses unknown fields, secret-named observations, and any text outside its fixed
   grammars, and device text outside them fails the attempt before it is saved;
 - a device that reports another kind of device, model, browser, or OS release than the one requested
-  is refused, using the capability shapes TestingBot returned for real allocations.
+  is refused, using the capability shapes TestingBot returned for real allocations;
+- a native iPhone tap looks its element up again after a stale reference, for five attempts at most;
+- an alert on the rented device is dismissed once per browser journey, and the evaluation it
+  interrupted still fails instead of running twice.
 
 `scripts/testingbot.test.ts` covers the vendor boundary:
 
