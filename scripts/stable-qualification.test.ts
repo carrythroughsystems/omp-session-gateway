@@ -2894,6 +2894,80 @@ test.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("mainline
   }
 });
 
+test.skipIf(process.platform !== "darwin" || process.arch !== "arm64")("mainline OMP helper checks OMP on the Bun its tree names and builds on the gateway pin", async () => {
+  // OMP 19.9.0 moved its CI to a newer Bun than the gateway's, whose `bun check` rejected the tree.
+  const home = await mkdtemp(join(tmpdir(), "omp-helper-check-"));
+  const root = join(home, "src/oh-my-pi-gateway-v0.0.0");
+  const bun = join(home, "bin/bun");
+  const native = "synthetic native addon";
+  const git = async (...args: string[]) => {
+    const child = Bun.spawn(["/usr/bin/git", "-C", root, "-c", "user.name=synthetic", "-c", "user.email=synthetic@example.invalid", ...args], {
+      env: { HOME: home }, stdin: "ignore", stdout: "pipe", stderr: "inherit",
+    });
+    const output = await new Response(child.stdout).text();
+    expect(await child.exited).toBe(0);
+    return output.trim();
+  };
+  try {
+    await mkdir(join(home, "bin"));
+    await mkdir(join(root, "packages/natives/native"), { recursive: true });
+    await writeFile(join(root, ".bun-version"), "9.9.9\n");
+    await writeFile(join(root, ".gitignore"), "dist/\n");
+    await git("init", "--quiet");
+    await git("add", ".");
+    await git("commit", "--quiet", "-m", "synthetic");
+    await writeFile(join(root, "packages/natives/native/pi_natives.darwin-arm64.node"), native);
+    // The gateway's Bun: installs whichever check Bun the fixture asks for, fails OMP's check, builds.
+    await writeFile(bun, `#!/bin/bash
+set -eu
+case "$*" in
+  --version) echo 1.0.0 ;;
+  "install --frozen-lockfile") ;;
+  install)
+    version="$(sed -E 's/.*"@oven\\/bun-darwin-aarch64":"([^"]+)".*/\\1/' package.json)"
+    mkdir -p node_modules/@oven/bun-darwin-aarch64/bin
+    printf '#!/bin/bash\\n[ "$1" = --version ] && { echo %s; exit; }\\necho "$* on $(bun --version)" >"$HOME/check.log"\\n' "$version" >node_modules/@oven/bun-darwin-aarch64/bin/bun
+    chmod 755 node_modules/@oven/bun-darwin-aarch64/bin/bun ;;
+  "--cwd=packages/coding-agent run build")
+    mkdir -p packages/coding-agent/dist
+    printf '#!/bin/bash\\ncase "$1" in --version) echo omp/0.0.0 ;; *) echo %s ;; esac\\n' "'{\\"value\\":\\"control\\"}'" >packages/coding-agent/dist/omp
+    chmod 755 packages/coding-agent/dist/omp ;;
+  *) echo "gateway Bun ran: $*" >&2; exit 1 ;;
+esac
+`, { mode: 0o755 });
+    const child = Bun.spawn(["/bin/bash", "scripts/qualify-macos-omp.sh", "build"], {
+      cwd: REPOSITORY_ROOT,
+      env: {
+        HOME: home,
+        OMP_QUAL_GATEWAY_ROOT: home,
+        OMP_PIN_SOURCE_COMMIT: await git("rev-parse", "HEAD"),
+        OMP_PIN_SOURCE_TREE: await git("rev-parse", "HEAD^{tree}"),
+        OMP_PIN_VERSION: "0.0.0",
+        OMP_PIN_BUN_VERSION: "1.0.0",
+        OMP_PIN_NATIVE_TARBALL_SHA256: "c".repeat(64),
+        OMP_PIN_NATIVE_BINARY_SHA256: createHash("sha256").update(native).digest("hex"),
+        OMP_QUAL_SESSION_LABEL: "synthetic",
+        OMP_QUAL_BUILD_LOG: join(home, "build.log"),
+        OMP_PIN_BUN_EXECUTABLE: bun,
+      },
+      stdin: "ignore",
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    const [exitCode, stdout, stderr] = await Promise.all([
+      child.exited,
+      new Response(child.stdout).text(),
+      new Response(child.stderr).text(),
+    ]);
+    expect(stderr).toBe("");
+    expect(exitCode).toBe(0);
+    expect(await readFile(join(home, "check.log"), "utf8")).toBe("run ci:check:full on 9.9.9\n");
+    expect(JSON.parse(stdout.trim().split("\n").at(-1)!)).toMatchObject({ version: "0.0.0" });
+  } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
 test.skipIf(process.platform === "win32")("mainline OMP helper rejects path-special labels before cleanup", async () => {
   for (const sessionLabel of ["..", ".ssh"]) {
     const child = Bun.spawn(["/bin/bash", "scripts/qualify-macos-omp.sh", "clean"], {

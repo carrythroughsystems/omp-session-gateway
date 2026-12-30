@@ -98,8 +98,20 @@ build() {
   prepare_source
   : >"$build_log"
   (cd "$omp_root" && "$bun_executable" install --frozen-lockfile) >>"$build_log" 2>&1 || { tail -100 "$build_log" >&2; fail "bun install failed"; }
+  # `bun check` is part of Bun, so OMP's check runs on the Bun that OMP's verified tree names for its
+  # own CI. Installing and building stay on the gateway's pin.
+  local check_bun check_bun_version
+  check_bun="$fixture/node_modules/@oven/bun-darwin-aarch64/bin/bun"
+  check_bun_version="$(tr -d '[:space:]' <"$omp_root/.bun-version")"
+  rm -rf "$fixture"
+  mkdir -p "$fixture"
+  printf '{"private":true,"dependencies":{"@oven/bun-darwin-aarch64":"%s"}}\n' "$check_bun_version" >"$fixture/package.json"
+  (cd "$fixture" && "$bun_executable" install) >>"$build_log" 2>&1 || { tail -100 "$build_log" >&2; fail "OMP check Bun install failed"; }
+  [ "$("$check_bun" --version)" = "$check_bun_version" ] || fail "OMP check Bun does not match OMP's .bun-version"
+  printf 'OMP check Bun: %s\n' "$check_bun_version"
   set +e
-  python3 - "$bun_executable" "$omp_root" "$build_log" <<'PY'
+  python3 - "$check_bun" "$omp_root" "$build_log" <<'PY'
+import os
 import subprocess
 import sys
 bun, root, log = sys.argv[1:]
@@ -107,6 +119,8 @@ with open(log, "ab") as output:
     subprocess.run(
         [bun, "run", "ci:check:full"],
         cwd=root,
+        # The check's scripts call `bun` by name.
+        env={**os.environ, "PATH": os.path.dirname(bun) + os.pathsep + os.environ["PATH"]},
         stdout=output,
         stderr=subprocess.STDOUT,
         timeout=1500,
