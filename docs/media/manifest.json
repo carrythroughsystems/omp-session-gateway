@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "24f21665798f5f1a769735cb67f05c0eb0051d51",
+  "sourceRevision": "d843b1338c461d935281723795e77cb9b1962568",
   "upstreamClient": {
-    "tag": "v19.8.16",
-    "commit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
+    "tag": "v19.9.0",
+    "commit": "b07ddb6ca52430f54152e66b4212a3b8d524171b",
     "packageVersion": "16.3.6"
   },
   "generatedBy": {

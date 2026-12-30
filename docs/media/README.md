@@ -15,8 +15,8 @@ bun run media:check
 
 `media:capture` builds the actual PWA and pinned collaboration client before capture. It publishes the canonical set only after staging the complete package. `media:check` verifies the binaries, manifest, public-safety rules, and root README references; it does not regenerate media. Both use `packages/collab-client/upstream/UPSTREAM.json` for browser-client provenance, independently of the OMP host baseline.
 
-Source revision: `24f21665798f5f1a769735cb67f05c0eb0051d51`  
-Pinned client: `v19.8.16` / `83588ff44170f7d425c20e3d09a708fb8ee18a76` (`@oh-my-pi/collab-web` 16.3.6)
+Source revision: `d843b1338c461d935281723795e77cb9b1962568`  
+Pinned client: `v19.9.0` / `b07ddb6ca52430f54152e66b4212a3b8d524171b` (`@oh-my-pi/collab-web` 16.3.6)
 
 Normalized tool versions:
 
