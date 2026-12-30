@@ -2230,7 +2230,7 @@ unchanged.
 **Decision:** Permit one opt-in creation adapter on the execution host where OMP runs, governed by these invariants:
 
 - **Opt-in host configuration (`config.json` → `tern`):** Absent by default (`not_configured`); an authored `"tern": {}` is preserved verbatim and reports `configuration_unavailable`. Runs only on the execution host as the OMP OS user. Bounded to 32 KiB (within the 64 KiB config limit), 1–16 `projects`, 1–8 canonical `realpath` `workingCopies` per project, and 1–8 `profiles` (IDs match `^[a-z][a-z0-9-]{0,31}$` without reserving `local`; labels use fleet normalization: NFC, control/bidi characters stripped, trimmed, 1–64 code points). Each profile defines an absolute executable in `argv[0]` (1–32 literal strings, at most 4,096 bytes for `argv[0]`, 1,024 bytes per remaining argument, and 8 KiB total) and an explicit `env` map (1–16 entries matching `^[A-Z_][A-Z0-9_]{0,63}$`, at most 1,024 bytes per value and 8 KiB total, with required absolute `HOME` and non-empty all-absolute `PATH`) that forms the entire Tern CLI child environment without merging `process.env`. Unknown keys and partial objects missing `executable`, `projects`, or `profiles` fail closed. The browser sends only configured `projectId`, `workingCopyId`, and `profileId` — never executables, paths, arguments, environment variables, or task text.
-- **Bounded Tern CLI boundary (`apps/gateway/src/tern-cli.ts`):** Without `tern.window`, invokes only `[executable, "new", "tab", "--json", "--keep-open", "--cwd", path, "--", ...profile.argv]` (8 KiB / 10 s) and `[executable, "inspect", "--json"]` (1 MiB / 5 s); the window amendment below adds only an explicit selector. Runs without a shell, one subprocess at a time, killing and reaping the child on timeout, overflow, or cancellation.
+- **Bounded Tern CLI boundary (`apps/gateway/src/tern-cli.ts`):** Without `tern.window`, invokes only `[executable, "new", "tab", "--json", "--keep-open", "--cwd", path, "--", ...profile.argv]` (8 KiB / 10 s) and `[executable, "inspect", "--json"]` (1 MiB / 5 s); the window amendment below adds only an explicit selector, and the keep-awake amendment one `keep-awake` call for the created block. Runs without a shell, one subprocess at a time, killing and reaping the child on timeout, overflow, or cancellation.
   The lossless tokenizer allows inspection nesting to depth 512 (root depth 0) and bounds unused
   strings only by the 1 MiB document size. The unchanged 50,000-value cap can still reject very
   large windows; `omp_session_file` keeps its separate 4,096 UTF-8 byte cap. Receipt and ledger
@@ -2312,6 +2312,27 @@ command has since exited must not be handed to the browser as `ready`.
   `doctor` reports `ternAvailable: false`. Managed rollback disables creation but
   keeps the ledger. Before re-enabling creation on the older runtime, follow
   [Tern creation on every managed rollback](UPGRADE_ROLLBACK.md#tern-creation-on-every-managed-rollback).
+
+### 2026-12-29 amendment — keep created tabs awake
+
+Tern `1.0.6` turned **Hibernate idle panes** on by default on macOS and Linux. After 60 idle
+minutes in a hidden or unfocused pane, Tern stops a program it can resume, such as OMP, and starts
+it again only when someone returns to that pane in Tern. The stopped OMP process no longer
+publishes, so its session leaves the directory, and the gateway has no way to wake it
+([observation](COMPATIBILITY.md#tern-107-hibernation-observation)).
+
+- After committing the created block's ID (`awaiting_omp`), the gateway runs
+  `[executable, "keep-awake", block, "on"]` once (8 KiB / 5 s). With `tern.window` set, the argv is
+  `[executable, "keep-awake", "--window", KEY, block, "on"]`. This sets Tern's own per-pane
+  exemption from idle hibernation.
+- The only target is the local block ID from the gateway's own receipt. The gateway never exempts
+  another block, never removes an exemption, never hibernates or wakes a pane, and never changes a
+  Tern setting. Sessions started by hand in Tern keep following the operator's setting.
+- A refusal or timeout does not change the creation's state. The daemon logs
+  `tern.keep_awake_refused` without fields. A `tern` that predates the command refuses it, so
+  `tern.executable` must be the build that is running.
+- An exempt OMP process keeps its memory until it exits, its tab is closed, or an operator runs
+  `tern keep-awake BLOCK off`. An explicit `tern hibernate` still stops it.
 
 ## ADR-044 — Bounded automatic infrastructure recovery on the same candidate
 

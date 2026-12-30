@@ -175,6 +175,8 @@ export type TernCreateResult = { readonly kind: "not_started" } | { readonly kin
 export interface TernCliBoundary {
   inspect(profile: TernProfile, signal: AbortSignal, createdBlockId?: string): Promise<TernInspection | undefined>;
   createTab(copy: TernWorkingCopy, profile: TernProfile, signal: AbortSignal): Promise<TernCreateResult>;
+  /** Exempts one created block from Tern's idle hibernation, which would stop its OMP process. */
+  keepAwake(profile: TernProfile, blockId: string, signal: AbortSignal): Promise<boolean>;
 }
 
 export async function validateTernRuntime(config: TernConfig): Promise<boolean> {
@@ -262,5 +264,11 @@ export class TernCli implements TernCliBoundary {
       }
       return { kind: "started", blockId: localTernId(receipt.block), spawnedAt: result.spawnedAt };
     } catch { return { kind: "unknown" }; }
+  }
+  async keepAwake(profile: TernProfile, blockId: string, signal: AbortSignal): Promise<boolean> {
+    const args = ["keep-awake"];
+    if (this.window !== undefined) args.push("--window", this.window);
+    args.push(blockId, "on");
+    return (await this.#run(args, profile, signal, 8192, this.timeouts.inspect)).kind === "output";
   }
 }

@@ -223,7 +223,9 @@ async function runServe(arguments_: ParsedArguments): Promise<void> {
     // Every awaited open sits inside this try: the qualification sink's exclusive claim and the
     // poller are released by the finally even when a later open rejects.
     pushService = await PushService.open({ config, registry, logger });
-    creationService = await SessionCreationService.open({ config, poller, registry });
+    creationService = await SessionCreationService.open({
+      config, poller, registry, onKeepAwakeRefused: () => logger.event("warn", "tern.keep_awake_refused"),
+    });
     fleetSourceService = config.notifications?.coordinators?.length
       ? await FleetSourceService.open({ config, poller, registry }) : undefined;
     fleetCoordinator = config.notifications?.sources?.length

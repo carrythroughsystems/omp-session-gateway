@@ -280,6 +280,8 @@ describe.skipIf(process.platform === "win32")("bounded Tern subprocess", () => {
     expect(received.env.USER).toBeUndefined();
     expect(await cli.inspect(fixture.profile, new AbortController().signal)).toEqual(parseTernInspection(bytes(inspect())));
     expect(JSON.parse(await readFile(join(fixture.root, "received"), "utf8")).argv).toEqual(["inspect", "--json"]);
+    expect(await cli.keepAwake(fixture.profile, "515396075522", new AbortController().signal)).toBe(true);
+    expect(JSON.parse(await readFile(join(fixture.root, "received"), "utf8")).argv).toEqual(["keep-awake", "515396075522", "on"]);
     expect(await validateTernRuntime({ executable: fixture.executable,
       projects: [{ id: "main", label: "Main", workingCopies: [fixture.copy] }], profiles: [fixture.profile] })).toBe(true);
   });
@@ -295,8 +297,16 @@ describe.skipIf(process.platform === "win32")("bounded Tern subprocess", () => {
       ]);
       expect(await cli.inspect(fixture.profile, new AbortController().signal)).toEqual(parseTernInspection(bytes(inspect())));
       expect(JSON.parse(await readFile(join(fixture.root, "received"), "utf8")).argv).toEqual(["inspect", "--json", "--window", window]);
+      expect(await cli.keepAwake(fixture.profile, "515396075522", new AbortController().signal)).toBe(true);
+      expect(JSON.parse(await readFile(join(fixture.root, "received"), "utf8")).argv)
+        .toEqual(["keep-awake", "--window", window, "515396075522", "on"]);
     });
   }
+  test("reports a refused keep-awake, as from a Tern without the command", async () => {
+    const fixture = await fake("nonzero");
+    const cli = new TernCli(fixture.executable, { inspect: HANG_DEADLINE_MS, create: HANG_DEADLINE_MS });
+    expect(await cli.keepAwake(fixture.profile, "515396075522", new AbortController().signal)).toBe(false);
+  });
   test("accepts the verbatim pretty-printed three-key Tern 0.9.5 receipt", async () => {
     const fixture = await fake();
     expect(await new TernCli(fixture.executable, { inspect: HANG_DEADLINE_MS, create: HANG_DEADLINE_MS }).createTab(fixture.copy, fixture.profile, new AbortController().signal))

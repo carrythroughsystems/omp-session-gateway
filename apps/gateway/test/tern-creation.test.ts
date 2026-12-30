@@ -51,6 +51,7 @@ interface FixtureOptions {
   baselineInspection?: TernInspection;
   beforeSpawn?: boolean;
   heldAcceptedCommit?: boolean;
+  refuseKeepAwake?: boolean;
 }
 async function fixture(options: FixtureOptions = {}) {
   let now = initialTime, monotonic = 1, uuidCall = 0, polls = 0, inspections = 0, creates = 0;
@@ -59,6 +60,8 @@ async function fixture(options: FixtureOptions = {}) {
   let contents = options.contents;
   const adoptionRefreshes: number[] = [];
   const writes: string[] = [];
+  const pins: { blockId: string; state: string }[] = [];
+  let refusals = 0;
   const completed = Promise.withResolvers<void>();
   const entered = Promise.withResolvers<void>();
   const preflightGate = Promise.withResolvers<void>();
@@ -99,6 +102,7 @@ async function fixture(options: FixtureOptions = {}) {
   const service = await SessionCreationService.open({ config: fixtureConfig, ledger, uuid: () => uuidCall++ === 0 ? revision : operationId,
     clock: { now: () => now, monotonic: () => monotonic, sleep: async ms => { monotonic += ms; now += ms; } },
     runtimeAvailable: async () => ++runtimeChecks === 1 || options.preflightFailure !== "runtime",
+    onKeepAwakeRefused: () => { refusals++; },
     registry: { authorizeLaunch: () => options.authorization === "missing" ? { status: "missing" } : { status: "ok", session: {} as never } },
     poller: {
       subscribeObservations(listener) { listeners.add(listener); return () => { listeners.delete(listener); }; },
@@ -161,10 +165,15 @@ async function fixture(options: FixtureOptions = {}) {
         if (options.heldSpawn) await held(signal);
         return options.start ?? { kind: "started", blockId: "42", spawnedAt };
       },
+      async keepAwake(_profile, blockId) {
+        pins.push({ blockId, state: JSON.parse(contents!).operations[0].status.state });
+        return options.refuseKeepAwake !== true;
+      },
     },
   });
   const finish = async () => { await completed.promise; await service.stop(); };
-  return { service, writes, finish, adoptionRefreshes, entered: entered.promise, get creates() { return creates; }, get contents() { return contents; },
+  return { service, writes, finish, adoptionRefreshes, pins, get refusals() { return refusals; },
+    entered: entered.promise, get creates() { return creates; }, get contents() { return contents; },
     completed: completed.promise, releasePreflight: preflightGate.resolve, releaseSpawn: spawnGate.resolve,
     releaseCommit: commitGate.resolve, releaseProbe: probeGate.resolve,
     probeEntered: probeEntered.promise,
@@ -245,6 +254,7 @@ if (args[0] === "inspect") {
           ["inspect", "--json", ...selector],
           ["inspect", "--json", ...selector],
           ["new", "tab", ...selector, "--json", "--keep-open", "--cwd", f.root, "--", await realpath(process.execPath)],
+          ["keep-awake", ...selector, "42", "on"],
           ["inspect", "--json", ...selector],
         ]);
       } finally { await f.service.stop(); }
@@ -290,6 +300,33 @@ describe("durable session creation transitions", () => {
       expect(f.service.status("owner", operationId)).toMatchObject({ state: "failed", error: "preflight_failed" });
       expect(f.creates).toBe(0);
       expect(f.discoveryRounds).toBe(failure === "runtime" ? 0 : 1);
+    });
+  }
+  test("keeps the created block awake once, after its ID is durable, however long adoption polls", async () => {
+    const f = await fixture({ publishAfterMs: 6_000 });
+    await f.service.accept("owner", request, () => true);
+    await f.finish();
+    expect(f.service.status("owner", operationId)).toMatchObject({ state: "ready" });
+    expect(f.pins).toEqual([{ blockId: "42", state: "awaiting_omp" }]);
+    expect(f.refusals).toBe(0);
+  });
+  test("a Tern that refuses keep-awake still yields a ready session and reports the refusal once", async () => {
+    const f = await fixture({ refuseKeepAwake: true });
+    await f.service.accept("owner", request, () => true);
+    await f.finish();
+    expect(f.service.status("owner", operationId)).toMatchObject({ state: "ready" });
+    expect(f.refusals).toBe(1);
+  });
+  for (const [reason, options] of [
+    ["the tab never started", { start: { kind: "not_started" } }],
+    ["the receipt is unknown", { start: { kind: "unknown" } }],
+    ["the receipt names a block that already existed", { baselineInspection: target }],
+  ] as const) {
+    test(`keeps nothing awake when ${reason}`, async () => {
+      const f = await fixture(options);
+      await f.service.accept("owner", request, () => true);
+      await f.finish();
+      expect({ pins: f.pins, refusals: f.refusals }).toEqual({ pins: [], refusals: 0 });
     });
   }
   test("adopts a late Control host without a heartbeat", async () => {
