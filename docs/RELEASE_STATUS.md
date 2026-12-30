@@ -1,17 +1,19 @@
 # Release status
 
-## Engineering update — OMP v19.8.16 (not a release)
+## Engineering update — OMP v19.9.0 (not a release)
 
 On 2026-12-29 the engineering host and embedded browser client advance to stock
-OMP `v19.8.16` (`83588ff44170f7d425c20e3d09a708fb8ee18a76`, tree
-`ff068482ddd22fadf8fcea66e7721e0d60952f6a`). `collab/registry.ts`,
-`collab/settings.ts`, upstream `docs/collab.md` and `COLLAB_PROTO` 3 are unchanged
-from `v19.8.2`, and the minimum host remains `18.1.20`. The new host warns
-collaboration guests when a retry switches models; the browser already renders
-the existing `notice` event.
+OMP `v19.9.0` (`b07ddb6ca52430f54152e66b4212a3b8d524171b`, tree
+`92c66eaefb308c033d30d37a0345ea7773c78352`). `collab/registry.ts`,
+`collab/settings.ts` and `COLLAB_PROTO` 3 are unchanged from `v19.8.2`, and the
+minimum host remains `18.1.20`. The host shares model preset names and the active
+preset in encrypted room state, not through the gateway registry; the browser
+does not display them. The browser already renders the host's retry model-switch
+warnings. It draws saved `generate_image` and `generate_media` calls; new media
+generation arrives as `eval` calls.
 
-The [Upstream OMP canary (run 52565904569)](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/52565904569)
-passed its Linux and Windows lanes on `19.8.16`. This does not establish a
+The exact-version [Upstream OMP canary (run 52658640886)](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/52658640886)
+passed its Linux and Windows lanes on `19.9.0`. This does not establish a
 candidate, release qualification, signed publication, or installed-byte smoke
 for the new pin.
 

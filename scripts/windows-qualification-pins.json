@@ -13,11 +13,11 @@
   "pywinrmVersion": "0.5.0",
   "freerdpVersion": "3.34.2",
   "omp": {
-    "version": "19.8.16",
-    "sourceCommit": "83588ff44170f7d425c20e3d09a708fb8ee18a76",
-    "sourceTree": "ff068482ddd22fadf8fcea66e7721e0d60952f6a",
+    "version": "19.9.0",
+    "sourceCommit": "b07ddb6ca52430f54152e66b4212a3b8d524171b",
+    "sourceTree": "92c66eaefb308c033d30d37a0345ea7773c78352",
     "nativeFile": "pi_natives.win32-x64.node",
-    "nativeTarballSha256": "cb7152c9aabe1d5fef8585d87e42079743fd5c20de294c85d6e1cb287649bf8d",
-    "nativeBinarySha256": "b0791a865b9b9f4c51b18d66f7d0842c3c4f48aec41411a5050cf13764a69e14"
+    "nativeTarballSha256": "32692fccaabff3797a8088218d303c1d8494894de3c4f324e26953ab5066118f",
+    "nativeBinarySha256": "18b122eff37b1506eccf63504fb7bfd1f088c425fba24222c8a4bd9fdb5f974c"
   }
 }

@@ -11,8 +11,8 @@ Production deployment requires Bun `>=1.4.5` for v0.13.0, TUN-mode Tailscale Ser
 | Surface | Pin or contract | Notes |
 |---|---|---|
 | Stock mainline OMP host | `>= 18.1.20` | Minimum OMP version supplying the native local registry (`collab.autoStart`). |
-| Engineering host baseline | `v19.8.16` (`83588ff44170f7d425c20e3d09a708fb8ee18a76`) | Exact OMP commit and Git tree (`ff068482ddd22fadf8fcea66e7721e0d60952f6a`) in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json) ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). |
-| Embedded browser client | `v19.8.16` (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.8.16`) | Provenance pin in [`packages/collab-client`](../packages/collab-client/README.md): independent `collab-web` source, wire dependency, and vendored `pi-utils` helper provenance, with bounded resync rejoin and older-host rendering retained. |
+| Engineering host baseline | `v19.9.0` (`b07ddb6ca52430f54152e66b4212a3b8d524171b`) | Exact OMP commit and Git tree (`92c66eaefb308c033d30d37a0345ea7773c78352`) in [`UPSTREAM.lock.json`](../UPSTREAM.lock.json) ([Baseline review record](UPSTREAM_STRATEGY.md#baseline-review-record)). |
+| Embedded browser client | `v19.9.0` (`@oh-my-pi/collab-web` `16.3.6`, `@oh-my-pi/pi-wire` `19.9.0`) | Provenance pin in [`packages/collab-client`](../packages/collab-client/README.md): independent `collab-web` source, wire dependency, and vendored `pi-utils` helper provenance, with bounded resync rejoin and older-host rendering retained. |
 | Gateway runtime | Bun `>=1.4.5` | Runtime floor for `omp-gateway` (the CLI), `omp-gatewayd` (the daemon), and v0.13.0 release archives. |
 
 For the latest release and its qualified hardware matrix, see [Current claim](COMPATIBILITY.md#current-claim) and [Release status](RELEASE_STATUS.md).
@@ -21,9 +21,9 @@ For the latest release and its qualified hardware matrix, see [Current claim](CO
 
 Under registry v1 ([Protocol](PROTOCOL.md)), the gateway validates only the fields it reads and ignores unknown additive fields ([ADR-028](DECISIONS.md#adr-028--consume-mainline-omp-discovery-and-resolve-capabilities-only-at-launch)). Any snapshot naming `prompt`, `question`, `options`, `prefill`, `answer`, `requestId`, or `count` is refused as a privacy violation.
 
-The minimum host stays at `18.1.20` with the `v19.8.16` engineering baseline. Registry v1, discovery paths, local-socket and named-pipe queries, `collab.autoStart`, `COLLAB_PROTO` 3 and the relay envelope are unchanged. The touch broker remains a separate OMP daemon protocol the gateway does not read.
+The minimum host stays at `18.1.20` with the `v19.9.0` engineering baseline. Registry v1, discovery paths, local-socket and named-pipe queries, `collab.autoStart`, `COLLAB_PROTO` 3 and the relay envelope are unchanged. The touch broker remains a separate OMP daemon protocol the gateway does not read.
 
-OMP `v19.8.16` sends a warning `notice` to collaboration guests when a retry switches models. The embedded browser client already renders these events; no client patch is needed.
+OMP `v19.9.0` adds optional `SessionState.modelPresets`, with saved preset `names` and the `active` preset, to the encrypted room state. The embedded browser does not display this field; it never reaches the gateway registry. The host also sends a warning `notice` when a retry switches models, which the browser already renders.
 
 - OMP `v19.4.10` adds optional registry `inputKind` (`"approval"`, `"ask"`, `"dialog"`, or `null`; [`49ed580fc3`](https://github.com/can1357/oh-my-pi/commit/49ed580fc3), [`b000b7ce29`](https://github.com/can1357/oh-my-pi/commit/b000b7ce29), [upstream contract](https://github.com/can1357/oh-my-pi/blob/v19.8.2/docs/collab.md)). It carries no prompt or answers. The gateway reads it for labels and alerts (below).
 - Relay `SessionState` gained optional `continueShortcuts` in `v19.4.8` and `isCompacting` and `isRetrying` in `v19.4.10` ([PR #22275](https://github.com/can1357/oh-my-pi/pull/22275)). From `v19.4.10`, writable guests see plan reviews as approval selects and can scroll long prompts ([PR #22029](https://github.com/can1357/oh-my-pi/pull/22029)); the client adopts the `v19.5.1` preselection markers ([PR #22381](https://github.com/can1357/oh-my-pi/pull/22381)) alongside its own **Recommended** label and explicit **Send**.
