@@ -6,6 +6,25 @@ The format is based on Keep a Changelog and Semantic Versioning.
 
 ## [Unreleased]
 
+## [v0.16.0] — 2026-12-30
+
+This release uses stock OMP v19.9.0 as its engineering baseline. The 3 changelog entries below record the changes since v0.15.0. Historical receipts do not qualify these bytes.
+
+### Changed
+
+- Refresh the host baseline and embedded browser client to OMP 19.9.0. The browser draws
+  `generate_image` and `generate_media` calls from saved sessions; new media generation arrives as
+  `eval` calls. Browser guests see a warning when a retry switches models. The minimum host
+  stays at OMP 18.1.20.
+
+### Fixed
+
+- After you answer the last open request, the session no longer says **all clear** while requests
+  you put on hold are still waiting; it shows how many are on hold.
+- Sessions created from **New session** stay in the list when idle: the gateway exempts the Tern
+  tabs it creates from **Hibernate idle panes**, which Tern 1.0.6 turned on by default. Sessions
+  you start in Tern yourself still leave the list after an idle hour unless you turn it off.
+
 ## [v0.15.0] — 2026-12-18
 
 This release uses stock OMP v19.8.2 as its engineering baseline. The 5 changelog entries below record the changes since v0.14.0. Historical receipts do not qualify these bytes.
