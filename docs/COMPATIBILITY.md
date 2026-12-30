@@ -9,14 +9,14 @@ The gateway runs on the computer (host) that runs OMP; open **OMP Sessions** fro
 <!-- release-generate:platforms:start -->
 | Surface | Status | Tested by | Qualified on hardware |
 |---|---|---|---|
-| Linux host | Supported | `portable-source (ubuntu-24.04)`, `implementation-checks`, `linux-arm64-source-checkout` (aarch64), daily `canary` against stock OMP | Run 50389372015 succeeded (https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50389372015); OS/kernel versions and migration counts are not exported. |
-| macOS host | Supported | `portable-source (macos-latest)` | VirtualMac2,1, macOS 27.0 arm64; doctor 18/18, rollback 23/23; native addon ef4c008426cc3e6e99093dde88e7bfa4e14372a01c317d1a17fa1149aa8c1daf. |
-| Windows host | Supported | `portable-source (windows-latest)`, `windows-service-lifecycle`, daily `canary-windows` against stock OMP | Windows x86-64 build 26100; 4 CPUs, 8186 MiB; Administrator upgrade/rollback from v0.14.0 and fresh standard-account lifecycle; interactive logon, not unattended boot. |
-| Chrome and Chromium | Supported | `browser-core` desktop Chromium; `browser-notifications` full suite at Pixel sizes | Pixel 8 Pro, Android 17, Chrome 159.0.8154.58; TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 158.0.8127.44) |
+| Linux host | Supported | `portable-source (ubuntu-24.04)`, `implementation-checks`, `linux-arm64-source-checkout` (aarch64), daily `canary` against stock OMP | Run 52685874972 succeeded (https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/52685874972); OS/kernel versions and migration counts are not exported. |
+| macOS host | Supported | `portable-source (macos-latest)` | VirtualMac2,1, macOS 27.0 arm64; doctor 18/18, rollback 23/23; native addon 059b43ffad8dc632d6130c13a991f3633bbceaf34c3019c08e9a63316679d662. |
+| Windows host | Supported | `portable-source (windows-latest)`, `windows-service-lifecycle`, daily `canary-windows` against stock OMP | Windows x86-64 build 26100; 4 CPUs, 8186 MiB; Administrator upgrade/rollback from v0.15.0 and fresh standard-account lifecycle; interactive logon, not unattended boot. |
+| Chrome and Chromium | Supported | `browser-core` desktop Chromium; `browser-notifications` full suite at Pixel sizes | Pixel 8 Pro, Android 17, Chrome 159.0.8154.112; TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 145.0.7632.159) |
 | Edge and other Chromium-based browsers | Supported through Chromium | `browser-core` desktop Chromium; the client has no Edge-specific code path | None |
 | Firefox | Supported | `browser-core` desktop Firefox | None |
 | Safari and WebKit | Supported | `browser-core` desktop WebKit | TestingBot, tunnel 4.9: iPhone 17 Pro Max (26.6, safari 26.6.1); TestingBot, tunnel 4.9: iPad (9th generation) (26.6, safari 26.6) |
-| Android | Supported | `browser-notifications` at measured Pixel sizes | Pixel 8 Pro, Android 17, Chrome 159.0.8154.58; TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 158.0.8127.44) |
+| Android | Supported | `browser-notifications` at measured Pixel sizes | Pixel 8 Pro, Android 17, Chrome 159.0.8154.112; TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 145.0.7632.159) |
 | iPhone and iPad | Tested as a browser | `browser-core` WebKit with iPhone-class emulation | TestingBot, tunnel 4.9: iPhone 17 Pro Max (26.6, safari 26.6.1); TestingBot, tunnel 4.9: iPad (9th generation) (26.6, safari 26.6) |
 <!-- release-generate:platforms:end -->
 
@@ -37,7 +37,7 @@ See [Status vocabulary](#status-vocabulary) for the definitions of **Tested**, *
 ## Current claim
 
 <!-- release-generate:release:start -->
-Stable v0.15.0 is published as immutable GitHub Latest. [Release v0.15.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.15.0). Signed candidate v0.15.0-prealpha.3; source bc0946c512fd916fd3cea296dbeb69cae3aa6a13; archive SHA-256 34244716a87bf120c770625916f88a3229827bf297115b26a93678f4410e4afe. Published v0.14.0 remains the predecessor. Stock OMP v19.8.2 (e3b95344b3f24c7bbe42c9e482b05419cd337a00), Bun 1.4.5. All thirteen lanes passed; attempt counts and measured evidence are in the [release ledger](RELEASE_STATUS.md). The separate published-byte smoke passed; it does not expand the candidate matrix.
+v0.16.0 is qualified for stable promotion; publication is pending. [Release v0.16.0](https://github.com/carrythroughsystems/omp-session-gateway/releases/tag/v0.16.0). Signed candidate v0.16.0-prealpha.3; source 0e084225ba0d9077d226b90b33621bfb4f6adc82; archive SHA-256 13ae8c5f9c03fa068f971caf05e3ac70a653919888fb82069096170e0a4a8514. Published v0.15.0 remains the predecessor. Stock OMP v19.9.0 (b07ddb6ca52430f54152e66b4212a3b8d524171b), Bun 1.4.5. All thirteen lanes passed; attempt counts and measured evidence are in the [release ledger](RELEASE_STATUS.md). Stable publication and published-byte smoke are pending.
 <!-- release-generate:release:end -->
 
 Mac host qualification runs in a Virtualization.framework guest (`VirtualMac2,1`), which does not exercise bare-metal firmware, FileVault unlock, physical sleep/wake, or startup before login ([ADR-033](DECISIONS.md#adr-033--retain-a-macos-virtual-machine-as-the-campaign-mac)).
@@ -65,20 +65,20 @@ On 2026-12-29, the exact-version [Upstream OMP canary (run 52658640886)](https:/
 <!-- release-generate:qualification:start -->
 | Surface | Current contract | Qualification |
 |---|---|---|
-| Exact qualified source | v19.8.2, e3b95344b3f24c7bbe42c9e482b05419cd337a00; Bun 1.4.5 | Stock OMP; mainline >=18.1.20 required |
-| artifacts | Signed candidate v0.15.0-prealpha.3 | Signed tag, checksums, GitHub attestations 3/3 and Sigstore bundles 3/3; v0.14.0 verified the same way. |
-| debian | Signed candidate v0.15.0-prealpha.3 | Run 50389372015 succeeded (https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50389372015); OS/kernel versions and migration counts are not exported. |
-| macos | Signed candidate v0.15.0-prealpha.3 | VirtualMac2,1, macOS 27.0 arm64; doctor 18/18, rollback 23/23; native addon ef4c008426cc3e6e99093dde88e7bfa4e14372a01c317d1a17fa1149aa8c1daf. |
-| ompPublication | Signed candidate v0.15.0-prealpha.3 | Stock OMP v19.8.2; generation 1; publication, View/Control, new-generation/fork/resume and revocation. |
-| android | Signed candidate v0.15.0-prealpha.3 | Pixel 8 Pro, Android 17 build CP4A.261205.008.B2, Chrome 159.0.8154.58; same-page unlock 7136 ms, Airplane 5742 ms, Doze 146 ms; 7/7 detectable; clean. |
-| androidPush | Signed candidate v0.15.0-prealpha.3 | Android 17, Chrome 159.0.8154.58, installed WebAPK; force-stop delivered_while_force_stopped, Doze delivered_after_doze_exit; outcomes are observed variants, not delivery guarantees. |
-| androidPushCleanup | Signed candidate v0.15.0-prealpha.3 | Device, browser and fixture restored. |
-| deviceCloud | Signed candidate v0.15.0-prealpha.3 | TestingBot, tunnel 4.9: iPhone 17 Pro Max (26.6, safari 26.6.1); TestingBot, tunnel 4.9: iPad (9th generation) (26.6, safari 26.6); TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 158.0.8127.44). Home Screen alerts were proven only on the TestingBot iPhone and do not qualify lock-screen presentation. |
-| deviceCloudCleanup | Signed candidate v0.15.0-prealpha.3 | Restored. |
-| relay | Signed candidate v0.15.0-prealpha.3 | 1,800 seconds, 2026-12-18T21:23:14.358Z–2026-12-18T21:53:14.372Z; 4 transitions, final phase live. Eight-hour endurance is not claimed. |
-| cleanup | Signed candidate v0.15.0-prealpha.3 | Zero gateway processes, listeners and live OMP hosts. |
-| windows | Signed candidate v0.15.0-prealpha.3 | Windows x86-64 build 26100; 4 CPUs, 8186 MiB; Administrator upgrade/rollback from v0.14.0 and fresh standard-account lifecycle; interactive logon, not unattended boot. |
-| windowsCleanup | Signed candidate v0.15.0-prealpha.3 | Zero instances and firewalls; tailnet node deleted and access vault removed. |
+| Exact qualified source | v19.9.0, b07ddb6ca52430f54152e66b4212a3b8d524171b; Bun 1.4.5 | Stock OMP; mainline >=18.1.20 required |
+| artifacts | Signed candidate v0.16.0-prealpha.3 | Signed tag, checksums, GitHub attestations 3/3 and Sigstore bundles 3/3; v0.15.0 verified the same way. |
+| debian | Signed candidate v0.16.0-prealpha.3 | Run 52685874972 succeeded (https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/52685874972); OS/kernel versions and migration counts are not exported. |
+| macos | Signed candidate v0.16.0-prealpha.3 | VirtualMac2,1, macOS 27.0 arm64; doctor 18/18, rollback 23/23; native addon 059b43ffad8dc632d6130c13a991f3633bbceaf34c3019c08e9a63316679d662. |
+| ompPublication | Signed candidate v0.16.0-prealpha.3 | Stock OMP v19.9.0; generation 1; publication, View/Control, new-generation/fork/resume and revocation. |
+| android | Signed candidate v0.16.0-prealpha.3 | Pixel 8 Pro, Android 17 build CP4A.261205.008.B2, Chrome 159.0.8154.112; same-page unlock 6777 ms, Airplane 8545 ms, Doze 112 ms; 7/7 detectable; clean. |
+| androidPush | Signed candidate v0.16.0-prealpha.3 | Android 17, Chrome 159.0.8154.112, installed WebAPK; force-stop delivered_while_force_stopped, Doze delivered_after_doze_exit; outcomes are observed variants, not delivery guarantees. |
+| androidPushCleanup | Signed candidate v0.16.0-prealpha.3 | Device, browser and fixture restored. |
+| deviceCloud | Signed candidate v0.16.0-prealpha.3 | TestingBot, tunnel 4.9: iPhone 17 Pro Max (26.6, safari 26.6.1); TestingBot, tunnel 4.9: iPad (9th generation) (26.6, safari 26.6); TestingBot, tunnel 4.9: Galaxy S26 (16.0.0, chrome 145.0.7632.159). Home Screen alerts were proven only on the TestingBot iPhone and do not qualify lock-screen presentation. |
+| deviceCloudCleanup | Signed candidate v0.16.0-prealpha.3 | Restored. |
+| relay | Signed candidate v0.16.0-prealpha.3 | 1,800 seconds, 2026-12-30T05:31:13.007Z–2026-12-30T06:01:13.016Z; 10 transitions, final phase live. Eight-hour endurance is not claimed. |
+| cleanup | Signed candidate v0.16.0-prealpha.3 | Zero gateway processes, listeners and live OMP hosts. |
+| windows | Signed candidate v0.16.0-prealpha.3 | Windows x86-64 build 26100; 4 CPUs, 8186 MiB; Administrator upgrade/rollback from v0.15.0 and fresh standard-account lifecycle; interactive logon, not unattended boot. |
+| windowsCleanup | Signed candidate v0.16.0-prealpha.3 | Zero instances and firewalls; tailnet node deleted and access vault removed. |
 <!-- release-generate:qualification:end -->
 
 The gateway reads OMP discovery files, polls metadata snapshots, and resolves capabilities (**View** or **Control** links) per launch without storing them. Satisfying the `>= 18.1.20` minimum version is an integration contract, not proof that an untested OMP version or platform is qualified; no earlier release receipt transfers to a new candidate. Each release records a 30-minute relay check rather than an eight-hour endurance claim.
