@@ -1312,9 +1312,9 @@ describe("install target resolution", () => {
   const status = {
     BackendState: "Running",
     Self: { DNSName: "gateway.example.ts.net.", UserID: 7 },
-    User: { "7": { LoginName: "user@example.com" } },
+    User: { "7": { LoginName: "owner@example.com" } },
   };
-  const detected = { publicOrigin: "https://gateway.example.ts.net", allowedLogins: ["user@example.com"] };
+  const allow = ["user@example.com"];
   const installed = (mode: GatewayConfig["auth"]["mode"]) =>
     ({
       http: { publicOrigin: "https://gateway.example.ts.net:8443" },
@@ -1324,17 +1324,23 @@ describe("install target resolution", () => {
     throw new Error("Tailscale was consulted");
   };
 
-  test("a first install reads both values from Tailscale, and an option overrides only its own", async () => {
-    const read = async () => status;
-    expect(await resolveInstallTarget(undefined, [], undefined, read)).toEqual(detected);
-    expect(await resolveInstallTarget("https://gateway.example.ts.net:8443", [], undefined, read)).toEqual({
-      ...detected,
+  test("a first install reads only the origin from Tailscale, and --origin overrides it", async () => {
+    expect(await resolveInstallTarget(undefined, allow, undefined, async () => status)).toEqual({
+      publicOrigin: "https://gateway.example.ts.net",
+      allowedLogins: allow,
+    });
+    expect(await resolveInstallTarget("https://gateway.example.ts.net:8443", allow, undefined, mustNotRead)).toEqual({
       publicOrigin: "https://gateway.example.ts.net:8443",
+      allowedLogins: allow,
     });
-    expect(await resolveInstallTarget(undefined, ["other@example.com"], undefined, read)).toEqual({
-      ...detected,
-      allowedLogins: ["other@example.com"],
-    });
+  });
+
+  test("a first install never picks a login: without --allow it stops and asks for one", async () => {
+    for (const origin of [undefined, "https://gateway.example.ts.net"]) {
+      await expect(resolveInstallTarget(origin, [], undefined, async () => status)).rejects.toThrow(
+        "pass --allow user@example.com",
+      );
+    }
   });
 
   test("a reinstall keeps the configured port and every allowed login without asking Tailscale", async () => {
@@ -1347,29 +1353,25 @@ describe("install target resolution", () => {
       publicOrigin: prior.http.publicOrigin,
       allowedLogins: ["other@example.com"],
     });
+    expect(await resolveInstallTarget("https://gateway.example.ts.net", [], prior, mustNotRead)).toEqual({
+      publicOrigin: "https://gateway.example.ts.net",
+      allowedLogins: prior.auth.allowedLogins,
+    });
   });
 
   test("a development config never supplies production values", async () => {
-    expect(await resolveInstallTarget(undefined, [], installed("dev-localhost"), async () => status)).toEqual(detected);
+    const prior = installed("dev-localhost");
+    await expect(resolveInstallTarget(undefined, [], prior, async () => status)).rejects.toThrow("pass --allow");
+    expect(await resolveInstallTarget(undefined, allow, prior, async () => status)).toEqual({
+      publicOrigin: "https://gateway.example.ts.net",
+      allowedLogins: allow,
+    });
   });
 
-  test("never allows the placeholder login of a tagged host", async () => {
-    const tagged = {
-      ...status,
-      Self: { ...status.Self, Tags: ["tag:omp-session-gateway"] },
-      User: { "7": { LoginName: "tagged-devices" } },
-    };
-    await expect(resolveInstallTarget(undefined, [], undefined, async () => tagged)).rejects.toThrow("pass --allow");
-    expect(await resolveInstallTarget(undefined, ["user@example.com"], undefined, async () => tagged)).toEqual(detected);
-  });
-
-  test("refuses when Tailscale is absent, disconnected, or has no address or login", async () => {
-    for (const unusable of [undefined, {}, { ...status, BackendState: "NeedsLogin" }, { ...status, Self: { UserID: 7, DNSName: "" } }]) {
-      await expect(resolveInstallTarget(undefined, [], undefined, async () => unusable)).rejects.toThrow("pass --origin");
+  test("refuses when Tailscale is absent, disconnected, or has no address", async () => {
+    for (const unusable of [undefined, {}, { ...status, BackendState: "NeedsLogin" }, { ...status, Self: { DNSName: "" } }]) {
+      await expect(resolveInstallTarget(undefined, allow, undefined, async () => unusable)).rejects.toThrow("pass --origin");
     }
-    await expect(resolveInstallTarget(undefined, [], undefined, async () => ({ ...status, User: {} }))).rejects.toThrow(
-      "pass --allow",
-    );
   });
 });
 

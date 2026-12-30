@@ -338,9 +338,9 @@ async function waitForGateway(
 }
 
 /**
- * Explicit options win, then the installed config, then this node's own Tailscale identity. The
- * config comes before Tailscale so that a reinstall without options never moves the origin to
- * another port or drops an allowed login.
+ * Explicit options win, then the installed config, so that a reinstall without options never moves
+ * the origin to another port or drops an allowed login. Only the origin falls back to Tailscale: the
+ * allowlist decides who can control sessions, so the operator must choose it.
  */
 export async function resolveInstallTarget(
   origin: string | undefined,
@@ -349,29 +349,20 @@ export async function resolveInstallTarget(
   readStatus: () => Promise<unknown> = readTailscaleStatus,
 ): Promise<{ readonly publicOrigin: string; readonly allowedLogins: readonly string[] }> {
   const prior = priorConfig?.auth.mode === "tailscale-serve" ? priorConfig : undefined;
-  let publicOrigin = origin ?? prior?.http.publicOrigin;
-  let logins = allowedLogins.length > 0 ? allowedLogins : (prior?.auth.allowedLogins ?? []);
-  if (publicOrigin !== undefined && logins.length > 0) return { publicOrigin, allowedLogins: logins };
-  const detected = tailscaleInstallDefaults(await readStatus());
-  if (publicOrigin === undefined) {
-    if (detected.origin === undefined) {
-      throw new Error(
-        "install could not read this host's address from a connected Tailscale; pass --origin https://host.tailnet.ts.net",
-      );
-    }
-    publicOrigin = detected.origin;
-    console.log(`Using this host's Tailscale address: ${publicOrigin}`);
-  }
+  const logins = allowedLogins.length > 0 ? allowedLogins : (prior?.auth.allowedLogins ?? []);
   if (logins.length === 0) {
-    if (detected.login === undefined) {
-      throw new Error(
-        "install could not read a user login for this host from Tailscale (a tagged host has none); pass --allow user@example.com",
-      );
-    }
-    logins = [detected.login];
-    console.log(`Allowing this host's Tailscale login: ${detected.login}`);
+    throw new Error("install has no configured allowlist to keep; pass --allow user@example.com");
   }
-  return { publicOrigin, allowedLogins: logins };
+  const configured = origin ?? prior?.http.publicOrigin;
+  if (configured !== undefined) return { publicOrigin: configured, allowedLogins: logins };
+  const detected = tailscaleInstallDefaults(await readStatus()).origin;
+  if (detected === undefined) {
+    throw new Error(
+      "install could not read this host's address from a connected Tailscale; pass --origin https://host.tailnet.ts.net",
+    );
+  }
+  console.log(`Using this host's Tailscale address: ${detected}`);
+  return { publicOrigin: detected, allowedLogins: logins };
 }
 
 async function runInstall(arguments_: ParsedArguments): Promise<void> {
@@ -712,7 +703,8 @@ function printHelp(): void {
   console.log(`OMP Session Gateway ${GATEWAY_VERSION}
 
 Usage:
-  omp-gateway install [--origin https://host.tailnet.ts.net] [--allow user@example.com] [--no-start]
+  omp-gateway install --allow user@example.com [--origin https://host.tailnet.ts.net] [--no-start]
+                      (a reinstall without --allow or --origin keeps the configured values)
   omp-gateway uninstall [--no-stop]
   omp-gateway rollback [--to 0.1.0-0123456789ab]
   omp-gateway status

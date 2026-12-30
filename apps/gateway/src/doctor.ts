@@ -233,21 +233,11 @@ export async function readTailscaleStatus(): Promise<unknown> {
   return commandJson(["tailscale", "status", "--json"]);
 }
 
-/** The HTTPS origin and owner login this node reports, for `install` to use when they are omitted. */
-export function tailscaleInstallDefaults(value: unknown): { readonly origin?: string; readonly login?: string } {
+/** The HTTPS origin this node reports, for `install` to use when `--origin` is omitted. */
+export function tailscaleInstallDefaults(value: unknown): { readonly origin?: string } {
   if (property(value, "BackendState") !== "Running") return {};
-  const self = property(value, "Self");
-  const dnsName = property(self, "DNSName");
-  // A tagged node belongs to its tags: its UserID resolves to a placeholder, not a person to allow.
-  const tags = property(self, "Tags");
-  const tagged = Array.isArray(tags) && tags.length > 0;
-  const login = tagged
-    ? undefined
-    : property(property(property(value, "User"), String(property(self, "UserID"))), "LoginName");
-  return {
-    ...(typeof dnsName === "string" && dnsName !== "" ? { origin: `https://${dnsName.replace(/\.$/u, "")}` } : {}),
-    ...(typeof login === "string" && login !== "" ? { login } : {}),
-  };
+  const dnsName = property(property(value, "Self"), "DNSName");
+  return typeof dnsName === "string" && dnsName !== "" ? { origin: `https://${dnsName.replace(/\.$/u, "")}` } : {};
 }
 
 export async function gatewayReady(
