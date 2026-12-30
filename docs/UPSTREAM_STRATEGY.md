@@ -42,6 +42,16 @@ Cite the merged general-purpose collaboration and discovery contribution ([PR #1
 
 Entries below are dated upstream compatibility reviews and are kept as written.
 
+### v19.9.0 — 2026-12-29
+
+`v19.9.0` (`b07ddb6ca52430f54152e66b4212a3b8d524171b`, tree `92c66eaefb308c033d30d37a0345ea7773c78352`) leaves `collab/registry.ts` and `collab/settings.ts` byte-identical to `v19.8.2`. `COLLAB_PROTO` stays at 3 and the minimum host remains `18.1.20`. Official npm tarballs supply the Darwin arm64 and Windows x64 native pins.
+
+`collab/host.ts` and [upstream `docs/collab.md`](https://github.com/can1357/oh-my-pi/blob/v19.9.0/docs/collab.md) changed: the host sends optional `SessionState.modelPresets` (`names` and `active`) inside the encrypted room. The browser does not display it, and the gateway registry never receives it. The host also sends guests a warning `notice` when a retry switches models, which the browser already renders. OMP's terminal guest does not run local turns; its scheduled prompts wait while it mirrors the host.
+
+The browser draws `generate_image` and `generate_media` calls from saved sessions. New media generation arrives as `eval` calls.
+
+The exact-version [Upstream OMP canary (run 52658640886)](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/52658640886) passed on Linux and Windows at `19.9.0`. This engineering review does not qualify a release.
+
 ### v19.8.2 — 2026-12-18
 
 `v19.8.2` (`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree `2b236c570bc1c391e33288646f71a39cc446f629`) keeps registry v1, discovery paths and native IPC query framing, `collab.autoStart`, `COLLAB_PROTO` 3 and the relay envelope unchanged. `inputKind` is optional and additive (see [upstream registry docs](https://github.com/can1357/oh-my-pi/blob/v19.8.2/docs/collab.md)); the pin keeps the `18.1.20` minimum and does not consume the new field. Official native tarballs supply the Darwin arm64 and Windows x64 pins.

@@ -1,31 +1,21 @@
 # Release status
 
-## Engineering update — OMP v19.8.2 (not a release)
+## Engineering update — OMP v19.9.0 (not a release)
 
-The engineering host and embedded browser client advance to stock OMP `v19.8.2`
-(`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree
-`2b236c570bc1c391e33288646f71a39cc446f629`). Registry v1, discovery paths and
-query endpoints, `collab.autoStart`, `COLLAB_PROTO` 3, the relay envelope and the
-`18.1.20` host floor stay unchanged. Registry `inputKind` is additive in `v19.4.10`
-(`49ed580fc3`, `b000b7ce29`; upstream `docs/collab.md`), and this refresh does not
-read it. `SessionState` adds optional `continueShortcuts` in `v19.4.8` and
-`isCompacting` and `isRetrying` in `v19.4.10` (#22275).
+On 2026-12-29 the engineering host and embedded browser client advance to stock
+OMP `v19.9.0` (`b07ddb6ca52430f54152e66b4212a3b8d524171b`, tree
+`92c66eaefb308c033d30d37a0345ea7773c78352`). `collab/registry.ts`,
+`collab/settings.ts` and `COLLAB_PROTO` 3 are unchanged from `v19.8.2`, and the
+minimum host remains `18.1.20`. The host shares model preset names and the active
+preset in encrypted room state, not through the gateway registry; the browser
+does not display them. The browser already renders the host's retry model-switch
+warnings. It draws saved `generate_image` and `generate_media` calls; new media
+generation arrives as `eval` calls.
 
-OMP `v19.4.10` mirrors plan reviews as approval selects for writable guests
-(`c19a0ed6d4`) and scrolls long Ask prompts (#22029). The embedded client shows
-the host's preselected answer (`v19.5.1`, #22381), retains its own **Recommended**
-label and **Send** confirmation, and still sends neither optional transcript
-rewrite field (`file`, `atRecordStart`; `v19.4.8`, #21460). It does not import
-`DEFAULT_SPOTLIGHT_URL`, removed in `pi-wire` `v19.8.0`.
-
-OMP `v19.7.0` removed the rewind status line (`fe49390e2d`), so the status-line
-harness failed at Linux `branch-rewind` against `v19.8.2`
-([run 50323146772](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50323146772)).
-With the ancestry check from #729, the pull-request canary passed every Linux and
-supported Windows stage on `v19.8.2`
-([run 50344874067](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/50344874067)).
-This does not establish a candidate, qualification, signed publication, or
-installed-byte smoke for the new pin.
+The exact-version [Upstream OMP canary (run 52658640886)](https://github.com/carrythroughsystems/omp-session-gateway/actions/runs/52658640886)
+passed its Linux and Windows lanes on `19.9.0`. This does not establish a
+candidate, release qualification, signed publication, or installed-byte smoke
+for the new pin.
 
 <!-- release-generate:current:start -->
 ## Mainline v0.15.0 — published stable

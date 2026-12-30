@@ -983,6 +983,17 @@ published v0.7.6 remains qualified on v18.8.9.
 
 ---
 
+**Engineering baseline update (2026-12-29):** Pin stock OMP and the embedded client
+to `v19.9.0` (`b07ddb6ca52430f54152e66b4212a3b8d524171b`, tree
+`92c66eaefb308c033d30d37a0345ea7773c78352`). Collab-web remains `16.3.6`;
+pi-wire is `19.9.0`. The registry and `collab.autoStart` are unchanged from
+`v19.8.2`, `COLLAB_PROTO` stays at 3, and the host floor stays at `18.1.20`.
+The host's optional model preset state stays inside the encrypted room and the
+browser does not display it. The [baseline review](UPSTREAM_STRATEGY.md#v1990--2026-12-29)
+records the source comparison and passing Linux and Windows canary, not release qualification.
+
+---
+
 **Engineering baseline update (2026-12-18):** Pin stock OMP and the embedded client
 to `v19.8.2` (`e3b95344b3f24c7bbe42c9e482b05419cd337a00`, tree
 `2b236c570bc1c391e33288646f71a39cc446f629`). Collab-web remains `16.3.6`;

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "sourceRevision": "7639a30393c92f5c16529e915677896755fcc1be",
+  "sourceRevision": "d843b1338c461d935281723795e77cb9b1962568",
   "upstreamClient": {
-    "tag": "v19.8.2",
-    "commit": "e3b95344b3f24c7bbe42c9e482b05419cd337a00",
+    "tag": "v19.9.0",
+    "commit": "b07ddb6ca52430f54152e66b4212a3b8d524171b",
     "packageVersion": "16.3.6"
   },
   "generatedBy": {
@@ -12,7 +12,7 @@
     "typescript": "7.1.2",
     "playwright": "1.62.1",
     "chromium": "151.0.7922.34",
-    "ffmpeg": "9.0",
+    "ffmpeg": "9.1",
     "ffprobe": "9.1"
   },
   "capture": {
@@ -33,8 +33,8 @@
   },
   "assets": {
     "omp-session-gateway-demo.gif": {
-      "bytes": 366223,
-      "sha256": "17ec4312f0b053b4731140f116b2097e5266ff0143e51747b5f1e94565c09dd2",
+      "bytes": 369222,
+      "sha256": "86873182db5fce3325330d0677d7ad91bf3b3ba61c8d5f0692c679ab39bf5d15",
       "width": 960,
       "height": 540,
       "provenance": "capture-only-presentation-composite",
@@ -45,11 +45,11 @@
       "compositeInputs": [
         {
           "id": "runtime:01-all-clear.png",
-          "sha256": "125213b0e110e270fa2686c1d9716e312c261681df1f8216d4fc2eefbd940383"
+          "sha256": "05c47bd840eb7cdce36a5cd5d57abf47f7a330f3e64702213474c2d71cd4707a"
         },
         {
           "id": "runtime:discovered-live-five",
-          "sha256": "3a183bd8786dcb7c1ab6afebed45b24bfe3e43f7900b61330bee0fe98680327a"
+          "sha256": "0941869c11b9a0a9c871e9921286628330f7b609212fa16b3e6e1fd8b74a3ce3"
         },
         {
           "id": "runtime:02-needs-you.png",
@@ -70,8 +70,8 @@
       ]
     },
     "omp-session-gateway-demo.mp4": {
-      "bytes": 396372,
-      "sha256": "6368213eab45d64979135168f3484ff632782fe0efb3dc70f916b5aa3decf865",
+      "bytes": 398330,
+      "sha256": "7674e3f01a49b96657ab314fd27d6197e9a96df84f4cf62b2118b90ea05dafea",
       "width": 960,
       "height": 540,
       "provenance": "capture-only-presentation-composite",
@@ -83,11 +83,11 @@
       "compositeInputs": [
         {
           "id": "runtime:01-all-clear.png",
-          "sha256": "125213b0e110e270fa2686c1d9716e312c261681df1f8216d4fc2eefbd940383"
+          "sha256": "05c47bd840eb7cdce36a5cd5d57abf47f7a330f3e64702213474c2d71cd4707a"
         },
         {
           "id": "runtime:discovered-live-five",
-          "sha256": "3a183bd8786dcb7c1ab6afebed45b24bfe3e43f7900b61330bee0fe98680327a"
+          "sha256": "0941869c11b9a0a9c871e9921286628330f7b609212fa16b3e6e1fd8b74a3ce3"
         },
         {
           "id": "runtime:02-needs-you.png",
@@ -108,8 +108,8 @@
       ]
     },
     "omp-session-gateway-demo-poster.png": {
-      "bytes": 71649,
-      "sha256": "9bfa8abcb307226ebfba8880985a5f4452cc13770422b4a96575011a9535ca58",
+      "bytes": 71657,
+      "sha256": "be8bdf765c24573407e55f95c4c6f9eba774165f7c5ddbd345f353d4acdfa920",
       "width": 960,
       "height": 540,
       "provenance": "capture-only-presentation-composite",
@@ -130,15 +130,15 @@
       "sourceFrame": 60
     },
     "omp-session-gateway-product-flow.png": {
-      "bytes": 184188,
-      "sha256": "5e46d881765d2bc7154ec235da98c72b030fdf00cd72c7d4f346fe34e9cc9b4b",
+      "bytes": 185652,
+      "sha256": "5233e86967e58360129486b0c8f80ca83b8d75e4e3a25dbcee55381b8716f511",
       "width": 1600,
       "height": 980,
       "provenance": "capture-only-presentation-composite",
       "compositeInputs": [
         {
           "id": "runtime:01-all-clear.png",
-          "sha256": "125213b0e110e270fa2686c1d9716e312c261681df1f8216d4fc2eefbd940383"
+          "sha256": "05c47bd840eb7cdce36a5cd5d57abf47f7a330f3e64702213474c2d71cd4707a"
         },
         {
           "id": "runtime:02-needs-you.png",
@@ -159,8 +159,8 @@
       ]
     },
     "01-all-clear.png": {
-      "bytes": 127101,
-      "sha256": "125213b0e110e270fa2686c1d9716e312c261681df1f8216d4fc2eefbd940383",
+      "bytes": 130309,
+      "sha256": "05c47bd840eb7cdce36a5cd5d57abf47f7a330f3e64702213474c2d71cd4707a",
       "width": 780,
       "height": 1688,
       "provenance": "built-pwa-runtime"
@@ -180,8 +180,8 @@
       "provenance": "built-pwa-runtime-with-pinned-collab-client"
     },
     "04-notification-settings.png": {
-      "bytes": 158785,
-      "sha256": "0441e046cf8750b758d732db6d3c4c424c04b140748a390732188e5f5bf1d675",
+      "bytes": 155725,
+      "sha256": "02fb84b78929b8d4731c9017104c50f9e1776fd054fc36cc6c808ae7ba31813b",
       "width": 780,
       "height": 1688,
       "provenance": "built-pwa-runtime"

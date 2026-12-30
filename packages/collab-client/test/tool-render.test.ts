@@ -463,16 +463,42 @@ describe("tool renderers across supported OMP releases", () => {
     expect(job).not.toContain("tv-out-title");
   });
 
+  const mediaImageDetails = { images: [{ data: "aW1hZ2U=", mimeType: "image/png" }] };
+
+  test("renders saved media and older image calls with their reference paths and thumbnails", () => {
+    for (const [name, referenceField, referencePath] of [
+      ["generate_media", "images", "new-reference.png"],
+      ["generate_image", "input", "old-reference.png"],
+    ] as const) {
+      const html = render({
+        name,
+        args: { subject: "alpine lake", [referenceField]: [{ path: referencePath }] },
+        result: { content: [], details: mediaImageDetails },
+      });
+      expect(html).toContain("alpine lake");
+      expect(html).toContain(`<span class="tv-path">${referencePath}</span>`);
+      expect(html).toContain('src="data:image/png;base64,aW1hZ2U="');
+    }
+  });
+
+  test("shows hosted model and speech arguments for saved non-image media calls", () => {
+    expect(render({ name: "generate_media", args: { op: "run", model: "fal/veo" } })).toContain("fal/veo");
+    expect(render({ name: "generate_media", args: { text: "Good morning" } })).toContain("Good morning");
+  });
+
   test("nests current bash tool commands and keeps older hosts' xd:// device cards", () => {
     const inner = { action: "discard", reason: "Unsafe migration" };
     const nested = render({
       name: "bash", args: { command: "reject --reason 'Unsafe migration'" },
       result: { content: [{ type: "text", text: "Rejected" }], details: { exitCode: 0, toolCommands: [
+        { tool: "generate_media", mode: "execute", exitCode: 0, args: { op: "image", subject: "alpine lake" }, inner: mediaImageDetails },
         { tool: "reject", mode: "execute", exitCode: 0, args: { reason: "Unsafe migration" }, inner },
         { tool: "todo", mode: "help", exitCode: 0 },
       ] } },
     });
     expect(nested).toContain('<div class="tv-cells">');
+    expect(nested).toContain('<span class="tv-name">generate_media</span>');
+    expect(nested).toContain("alpine lake");
     expect(nested).toContain('<span class="tv-name">reject</span>');
     expect(nested).toContain("todo --help");
 
