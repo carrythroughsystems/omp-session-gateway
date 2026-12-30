@@ -120,7 +120,7 @@ The supported settings contract is:
 - OMP publication is independent of gateway availability; OMP does not connect to the gateway.
 - Preserve `/collab`, `/collab view`, `/collab status`, `/collab stop`, `/join`, and
   `/leave` behavior.
-- Tern remains an execution environment for stock OMP (ADR-038, narrowly amended by ADR-043): session identity stays OMP's `instanceId` and `generation` from OMP-native discovery. No Tern discovery adapter or general control surface, `tsp.ts` reader, pane scraping, focus, attachment, or keystrokes; only opt-in ADR-043 new-tab creation and inspect-metadata adoption on the execution host.
+- Tern remains an execution environment for stock OMP (ADR-038, narrowly amended by ADR-043): session identity stays OMP's `instanceId` and `generation` from OMP-native discovery. No Tern discovery adapter or general control surface, `tsp.ts` reader, pane scraping, focus, attachment, or keystrokes; only opt-in ADR-043 new-tab creation, keeping that tab awake, and inspect-metadata adoption on the execution host.
 - Creation uses administrator-authored argv arrays and an explicit complete CLI environment, never browser-selected executables, paths, argv, env, or task text. Persist private capability-free intent before spawning; uncertainty never permits automatic re-spawn. Browser cancellation stops watching, not the process.
 
 ## Reliability and bounds

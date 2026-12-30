@@ -99,6 +99,8 @@ export interface SessionCreationDependencies {
   readonly clock?: CreationClock;
   readonly uuid?: () => string;
   readonly runtimeAvailable?: () => Promise<boolean>;
+  /** Tern would not exempt a created tab from hibernation, so its session may leave the directory. */
+  readonly onKeepAwakeRefused?: () => void;
 }
 
 export class SessionCreationService {
@@ -318,6 +320,11 @@ export class SessionCreationService {
       const actualSpawnedAt = result.spawnedAt;
       spawnedAt = actualSpawnedAt;
       await this.#transition(operationId, { state: "awaiting_omp" }, result.blockId);
+      // Tern stops an idle pane's program after an hour, and only a return to the pane in Tern
+      // starts it again. A Tern without the command still creates a usable session.
+      if (!await this.#cli.keepAwake(profile, result.blockId, signal) && !signal.aborted) {
+        this.#dependencies.onKeepAwakeRefused?.();
+      }
       let viewOnly = false;
       const refreshDiscovery = async (): Promise<boolean> => {
         const refresh = await this.#dependencies.poller.refreshForAdoption({ signal, timeoutMs: Math.min(5000, deadline - this.#clock.monotonic()) });

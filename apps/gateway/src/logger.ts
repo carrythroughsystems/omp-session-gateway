@@ -23,7 +23,7 @@ const QUALIFICATION_FIELDS: Readonly<Record<string, readonly string[]>> = {
   "push.send_failed": ["sequence", "request_alias", "elapsed_ms", "status"],
   "push.fleet_send_failed": ["status"],
   "push.subscription_evicted": ["sequence", "request_alias", "count"],
-  "push.delivery_failed": [],
+  "push.delivery_failed": [], "tern.keep_awake_refused": [],
 };
 export type QualificationLogEvent = Readonly<Record<string, number | boolean | string>> & {
   readonly timestamp: string; readonly level: LogLevel; readonly event: string; readonly index: number;

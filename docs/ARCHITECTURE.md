@@ -252,7 +252,7 @@ Process enumeration can locate PIDs, but it cannot attach OMP's encrypted collab
 
 Stock OMP publishes the exact local discovery and per-launch link interface the gateway needs, including when `omp` runs inside Tern ([ADR-038](DECISIONS.md#adr-038--tern-is-an-execution-environment-not-an-integration), amended by [ADR-043](DECISIONS.md#adr-043--opt-in-tern-creation-with-omp-native-adoption)).
 
-When `tern` session creation is enabled, the gateway starts a tab from administrator-authored `argv` and working-copy IDs and correlates `tern inspect --json` pane and `omp_session_file` basename metadata. It never reads session files, Tern Surface Protocol (`tsp.ts` in `@oh-my-pi/pi-wire`) frames, or terminal output, never injects keystrokes, and never substitutes Tern IDs for OMP's `(instanceId, generation)` identity.
+When `tern` session creation is enabled, the gateway starts a tab from administrator-authored `argv` and working-copy IDs and correlates `tern inspect --json` pane and `omp_session_file` basename metadata. It exempts that one tab from Tern's idle hibernation and changes nothing else in Tern. It never reads session files, Tern Surface Protocol (`tsp.ts` in `@oh-my-pi/pi-wire`) frames, or terminal output, never injects keystrokes, and never substitutes Tern IDs for OMP's `(instanceId, generation)` identity.
 
 ## 5. Availability behavior
 

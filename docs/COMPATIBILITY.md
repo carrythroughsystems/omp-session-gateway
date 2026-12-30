@@ -457,6 +457,39 @@ These are developer-workstation observations, not a CI lane or release qualifica
 creation while Tern's session daemon runs with no window open, and a window showing a remote
 host's session ([#671](https://github.com/carrythroughsystems/omp-session-gateway/issues/671)).
 
+<a id="tern-107-hibernation-observation"></a>
+### 2026-12-29 Tern 1.0.7 hibernation observation
+
+Tern `1.0.6` turned **Hibernate idle panes** on by default on macOS and Linux. Probes on one macOS
+(Apple silicon) developer workstation used Tern `1.0.7` (`e66a2e0`) and stock OMP `19.8.16` with a
+synthetic key, in a Tern session daemon and an OMP home of their own. The daemon held one Tern
+session and no window was open. The idle limits were 1 minute instead of the default 60.
+
+- **Gateway creation:** a development gateway that makes the
+  [keep-awake call](DECISIONS.md#2026-12-29-amendment--keep-created-tabs-awake) listed two sessions:
+  one started by hand with `tern new tab`, and one created through
+  `POST /api/v1/session-creations`, which reached `ready`. Only the created pane reported
+  `keep_awake: true`. The hand-started session left the list about two minutes into the run, and
+  its pane reported `hibernated: true`. Ninety seconds later the created session was still listed
+  and its pane awake.
+- **Waiting session:** a session with an open question stayed listed for the 90 seconds observed
+  after an idle session beside it had left the list. Neither was exempt.
+- **Older CLI:** with `tern.executable` set to Tern `0.9.30` and the `1.0.7` daemon running, creation
+  still reached `ready`, the pane was not exempt, and the daemon logged `tern.keep_awake_refused`
+  once.
+- **`tern keep-awake BLOCK on`:** exits `0`, can be repeated, and accepts `--window KEY` before the
+  block. An unknown block or window exits `1`. Tern `0.9.30` has no such command and exits `2`.
+- **Inspection:** `tern inspect --json` still parses. It now also reports `hibernated`,
+  `keep_awake`, and `can_sleep` on each pane; the gateway reads none of them. A sleeping pane's
+  block keeps `exited: null`, so the gateway does not take it for an ended command.
+- **No Tern session:** `tern new tab` failed in a daemon that held no Tern session, which the
+  gateway's CLI adapter reports as an unknown start (`outcome_unknown`).
+
+These are developer-workstation observations, not a CI lane or release qualification
+([Status vocabulary](#status-vocabulary)); they add no **Tested**, **Supported**, or
+**Qualified** status. Not established: the default 60-minute limit, Linux, and a window showing a
+remote host's session ([#671](https://github.com/carrythroughsystems/omp-session-gateway/issues/671)).
+
 ## Device-cloud allocation observations
 
 ### 2026-10-20 BrowserStack allocation probes
