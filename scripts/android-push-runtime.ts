@@ -29,6 +29,61 @@ const PUSH_OBSERVER_KEYS = ["pushEntered", "pushWithData", "pushJson", "pushLoca
 const BADGE_EXPECTATION_TICKS = 1_200;
 /** An armed badge read stays in flight across the action that sends its push (ask, clear, restart). */
 const BADGE_EXPECTATION_TIMEOUT_MS = 240_000;
+const FLEET_PUSH_COUNTS = `{ entered: 0, withData: 0, json: 0, localAttention: 0, remoteAttention: 0, clear: 0, other: 0,
+            shows: 0, showsSettled: 0, showsRejected: 0 }`;
+/**
+ * Installs the fleet badge observer and its push counters in the worker that runs this, unless it
+ * already has them. Evaluates to false when the platform badge API is missing.
+ */
+const INSTALL_FLEET_OBSERVER = `(() => {
+          if (!self.__ompQualificationBadge) {
+            if (typeof navigator.setAppBadge !== "function" || typeof navigator.clearAppBadge !== "function") return false;
+            const set = navigator.setAppBadge, clear = navigator.clearAppBadge;
+            const state = self.__ompQualificationBadge = { set, clear, observation: null,
+              setDescriptor: Object.getOwnPropertyDescriptor(navigator, "setAppBadge"),
+              clearDescriptor: Object.getOwnPropertyDescriptor(navigator, "clearAppBadge") };
+            navigator.setAppBadge = function(count) {
+              state.observation = { count: count ?? 0, complete: count !== undefined,
+                call: { method: "setAppBadge", arguments: arguments.length, argument: count === undefined ? "undefined" : count } };
+              return Reflect.apply(set, this, arguments);
+            };
+            navigator.clearAppBadge = function() {
+              state.observation = { count: 0, complete: true, call: { method: "clearAppBadge", arguments: arguments.length } };
+              return Reflect.apply(clear, this, arguments);
+            };
+          }
+          // Diagnosis only: count push events as the worker receives them and showNotification
+          // calls/settlements, per arm. Closed counts; payloads never leave the worker.
+          if (!self.__ompQualificationPush && typeof self.addEventListener === "function" &&
+            typeof self.registration?.showNotification === "function") {
+            const registration = self.registration, show = registration.showNotification;
+            const push = self.__ompQualificationPush = { show, counts: ${FLEET_PUSH_COUNTS}, listener: null,
+              showDescriptor: Object.getOwnPropertyDescriptor(registration, "showNotification") };
+            push.listener = event => {
+              const counts = push.counts;
+              counts.entered++;
+              try {
+                if (event.data === null) return;
+                counts.withData++;
+                const value = event.data.json();
+                counts.json++;
+                if (value?.version !== 3) counts.other++;
+                else if (value.type === "attention") value.source === undefined ? counts.localAttention++ : counts.remoteAttention++;
+                else if (value.type === "clear") counts.clear++;
+                else counts.other++;
+              } catch { /* A failed read stays visible as entered without json. */ }
+            };
+            self.addEventListener("push", push.listener);
+            registration.showNotification = function() {
+              const counts = push.counts;
+              counts.shows++;
+              const result = Reflect.apply(show, this, arguments);
+              Promise.resolve(result).then(() => { counts.showsSettled++; }, () => { counts.showsRejected++; });
+              return result;
+            };
+          }
+          return true;
+        })()`;
 
 /** Settles within `milliseconds`. A late or failed read is unknown, never an observed absence. */
 async function boundedDiagnosticRead<T>(read: () => Promise<T>, milliseconds: number): Promise<{ value: T } | { timedOut: boolean }> {
@@ -918,55 +973,9 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
         // force-stop/Doze phases run only after fleet cleanup releases this connection.
         fleetObserver ??= await holdPushWorkerObserver(identity.origin, execution, chrome);
         const armed = await worker<boolean>("armBadgeObserver", `(() => {
-          if (!self.__ompQualificationBadge) {
-            if (typeof navigator.setAppBadge !== "function" || typeof navigator.clearAppBadge !== "function") return false;
-            const set = navigator.setAppBadge, clear = navigator.clearAppBadge;
-            const state = self.__ompQualificationBadge = { set, clear, observation: null,
-              setDescriptor: Object.getOwnPropertyDescriptor(navigator, "setAppBadge"),
-              clearDescriptor: Object.getOwnPropertyDescriptor(navigator, "clearAppBadge") };
-            navigator.setAppBadge = function(count) {
-              state.observation = { count: count ?? 0, complete: count !== undefined,
-                call: { method: "setAppBadge", arguments: arguments.length, argument: count === undefined ? "undefined" : count } };
-              return Reflect.apply(set, this, arguments);
-            };
-            navigator.clearAppBadge = function() {
-              state.observation = { count: 0, complete: true, call: { method: "clearAppBadge", arguments: arguments.length } };
-              return Reflect.apply(clear, this, arguments);
-            };
-          }
+          if (!${INSTALL_FLEET_OBSERVER}) return false;
           self.__ompQualificationBadge.observation = null;
-          // Diagnosis only: count push events as the worker receives them and showNotification
-          // calls/settlements, per arm. Closed counts; payloads never leave the worker.
-          if (!self.__ompQualificationPush && typeof self.addEventListener === "function" &&
-            typeof self.registration?.showNotification === "function") {
-            const registration = self.registration, show = registration.showNotification;
-            const push = self.__ompQualificationPush = { show, counts: null, listener: null,
-              showDescriptor: Object.getOwnPropertyDescriptor(registration, "showNotification") };
-            push.listener = event => {
-              const counts = push.counts;
-              counts.entered++;
-              try {
-                if (event.data === null) return;
-                counts.withData++;
-                const value = event.data.json();
-                counts.json++;
-                if (value?.version !== 3) counts.other++;
-                else if (value.type === "attention") value.source === undefined ? counts.localAttention++ : counts.remoteAttention++;
-                else if (value.type === "clear") counts.clear++;
-                else counts.other++;
-              } catch { /* A failed read stays visible as entered without json. */ }
-            };
-            self.addEventListener("push", push.listener);
-            registration.showNotification = function() {
-              const counts = push.counts;
-              counts.shows++;
-              const result = Reflect.apply(show, this, arguments);
-              Promise.resolve(result).then(() => { counts.showsSettled++; }, () => { counts.showsRejected++; });
-              return result;
-            };
-          }
-          if (self.__ompQualificationPush) self.__ompQualificationPush.counts = { entered: 0, withData: 0, json: 0,
-            localAttention: 0, remoteAttention: 0, clear: 0, other: 0, shows: 0, showsSettled: 0, showsRejected: 0 };
+          if (self.__ompQualificationPush) self.__ompQualificationPush.counts = ${FLEET_PUSH_COUNTS};
           return true;
         })()`);
         if (!armed) throw new Error("fleet platform badge API unavailable");
@@ -978,25 +987,29 @@ export function createAndroidPushRuntime(identity: Pick<AndroidPushIdentity, "or
         const started = performance.now(), observer = fleetObserver;
         // In flight before the push that thaws Chrome, so the worker answers inside that thaw.
         // Interval ticks advance only while the worker runs: a frozen process cannot spend the
-        // budget. A worker without the observer was restarted after it was armed: the push it
-        // handled ran unobserved, so the wait fails typed instead of reading what cannot appear.
+        // budget. If Chrome released the worker before this wait, the wait stays queued on the held
+        // session and runs in the next worker before the push that started it, so it installs the
+        // observer there. A worker that loses the observer later handled a push unobserved, so the
+        // wait fails typed instead of reading what cannot appear.
         const pending = (async () => {
           checkExecution();
           if (observer === undefined) throw new Error("fleet badge expectation requires the held worker observer");
           try {
-            const answer = await evaluation("worker/expectBadge", () => observer.evaluate<{ matched: boolean; armed: boolean; observation: FleetBadgeObservation | null }>(`(async () => {
+            const answer = await evaluation("worker/expectBadge", () => observer.evaluate<{ matched: boolean; armed: boolean; restarted: boolean; observation: FleetBadgeObservation | null }>(`(async () => {
+              const restarted = !self.__ompQualificationBadge;
+              if (!${INSTALL_FLEET_OBSERVER}) return { matched: false, armed: false, restarted, observation: null };
               const state = self.__ompQualificationBadge, count = ${JSON.stringify(count)}, complete = ${JSON.stringify(complete)};
-              if (!state) return { matched: false, armed: false, observation: null };
               const matches = () => state.observation !== null && state.observation.count === count && (count > 0 || state.observation.complete === complete);
-              if (matches()) return { matched: true, armed: true, observation: state.observation };
+              if (matches()) return { matched: true, armed: true, restarted, observation: state.observation };
               const { promise, resolve } = Promise.withResolvers();
               let ticks = 0;
               const timer = self.setInterval(() => {
                 const detached = self.__ompQualificationBadge !== state, matched = !detached && matches();
-                if (matched || detached || ++ticks >= ${BADGE_EXPECTATION_TICKS}) { self.clearInterval(timer); resolve({ matched, armed: !detached, observation: state.observation }); }
+                if (matched || detached || ++ticks >= ${BADGE_EXPECTATION_TICKS}) { self.clearInterval(timer); resolve({ matched, armed: !detached, restarted, observation: state.observation }); }
               }, 100);
               return await promise;
             })()`, BADGE_EXPECTATION_TIMEOUT_MS));
+            if (answer.restarted === true) console.log("android-fleet-observer: " + JSON.stringify({ phase, reinstalledAfterRestart: true }));
             if (answer.armed !== true) throw new QualificationFailure({ id: nextFailureId(), lane: "androidPush", step: phase, class: "harness", reason: "invalid_evidence",
               operation: "read_only", elapsedMs: Math.round(performance.now() - started), observations: {} },
               { cause: new Error("Fleet badge observer lost: the worker restarted after it was armed") });

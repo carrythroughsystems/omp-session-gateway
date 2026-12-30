@@ -6,7 +6,7 @@ import {
 } from "./device-cloud-qualification.ts";
 import { deviceCloudHolds } from "./device-cloud-availability.ts";
 import { recognizedDeviceCloudOutcome } from "./device-cloud-outcome.ts";
-import { DEVICE_WAIT_MS, admitDeviceCloud, createDeviceCloudRuntime, deviceCloudVendor, freeDevice, installHomeScreenApp, type DeviceCloudAdmissionDependencies } from "./device-cloud-runtime.ts";
+import { DEVICE_WAIT_MS, admitDeviceCloud, createDeviceCloudRuntime, deviceCloudVendor, freeDevice, installHomeScreenApp, journeyPage, type DeviceCloudAdmissionDependencies } from "./device-cloud-runtime.ts";
 import * as testingbot from "./testingbot.ts";
 import { TestingBotApi, TestingBotNativeSession } from "./testingbot.ts";
 import { WebDriverError, WebDriverSession } from "./device-cloud-webdriver.ts";
@@ -418,4 +418,47 @@ describe("Safari Add to Home Screen on iOS 26", () => {
     await installHomeScreenApp(new TestingBotNativeSession(session));
     expect(screen).toBe("app");
   });
+
+  // v0.16.0-prealpha.2: an iPhone 17 Pro answered a tap with a stale element reference.
+  test.each([[1, ["/element/e2/click"]], [Infinity, []]] as const)("looks an element up again when iOS redraws it before the tap (%d redraws)", async (redraws, expected) => {
+    const sleep = spyOn(Bun, "sleep").mockResolvedValue(undefined);
+    restoreSleep = () => sleep.mockRestore();
+    let lookups = 0;
+    const landed: string[] = [];
+    const session = {
+      vendor: "testingbot",
+      async command(_operation: string, _method: string, path: string) {
+        if (path === "/element") return { "element-6066-11e4-a52e-4f735466cecf": `e${++lookups}` };
+        if (lookups <= redraws) throw new WebDriverError("TestingBot tap failed with HTTP 404 (stale element reference)", 404, "stale element reference");
+        landed.push(path);
+        return null;
+      },
+    } as unknown as WebDriverSession;
+    const tap = new TestingBotNativeSession(session).tap(`label == "Share"`);
+    if (redraws === 1) expect(await tap).toBe(true);
+    else await expect(tap).rejects.toThrow("stale element reference");
+    expect(landed).toEqual([...expected]);
+    expect(lookups).toBeLessThanOrEqual(5);
+  });
+});
+
+// v0.16.0-prealpha.2: an alert on a rented iPhone 16 blocked every page evaluation of the journey.
+test("a device alert is dismissed once per journey and never repeats the evaluation it interrupted", async () => {
+  let open = true;
+  const evaluated: string[] = [], commands: string[] = [];
+  const page = journeyPage({
+    navigate: async () => undefined,
+    async evaluate<T>(expression: string): Promise<T> {
+      if (open) throw new WebDriverError("TestingBot page evaluation failed with HTTP 500 (unexpected alert open)", 500, "unexpected alert open");
+      evaluated.push(expression);
+      return true as T;
+    },
+    async command(_operation, method, path) { commands.push(`${method} ${path}`); open = false; return null; },
+  }, "iphone");
+  await expect(page.evaluate("send()")).rejects.toThrow("unexpected alert open");
+  expect(evaluated).toEqual([]);
+  expect(await page.evaluate<boolean>("ready()")).toBe(true);
+  open = true;
+  await expect(page.evaluate("ready()")).rejects.toThrow("unexpected alert open");
+  expect(commands).toEqual(["POST /alert/dismiss"]);
 });

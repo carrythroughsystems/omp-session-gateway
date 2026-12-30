@@ -52,7 +52,7 @@ import {
   stopTunnel,
   type TestingBotCredentials,
 } from "./testingbot.ts";
-import { WebDriverSession, endWebDriverSession } from "./device-cloud-webdriver.ts";
+import { WebDriverError, WebDriverSession, endWebDriverSession } from "./device-cloud-webdriver.ts";
 import { serviceAccountTokenFile, startAllowlistProxy, type AllowlistProxy, type CloudDevice, type DeviceCloudVendor } from "./device-cloud-common.ts";
 import {
   BrowserStackApi, BROWSERSTACK_LOCAL, BROWSERSTACK_LOCAL_BINARY, BROWSERSTACK_MODELS, browserStackCapabilities, browserStackEntitlement,
@@ -300,6 +300,29 @@ async function pollNative(session: TestingBotNativeSession, predicate: string, t
   }
 }
 
+/**
+ * The page the browser journey drives. The directory and the client open no dialogs, so an alert over
+ * the page belongs to the rented device, and WebDriver refuses every evaluation until it closes.
+ * Dismiss one per journey but keep the error: a wait recovers on its next poll, while an interrupted
+ * action fails the attempt instead of running twice. Exported for its test.
+ */
+export function journeyPage(session: Pick<WebDriverSession, "command" | "evaluate" | "navigate">, target: DeviceCloudTarget): JourneyPage {
+  let alerts = 0;
+  return {
+    navigate: url => session.navigate(url),
+    async evaluate<T>(expression: string): Promise<T> {
+      try { return await session.evaluate<T>(expression); }
+      catch (error) {
+        if (error instanceof WebDriverError && error.code === "unexpected alert open" && ++alerts === 1) {
+          const dismissed = await session.command("alert dismissal", "POST", "/alert/dismiss", {}).then(() => true, () => false);
+          console.log("device-cloud-alert: " + JSON.stringify({ target, dismissed }));
+        }
+        throw error;
+      }
+    },
+  };
+}
+
 /** Plants and detects the synthetic control secret, then launches View in-page and requires every sink clean. */
 async function assertCleanSinks(session: WebDriverSession, label: string): Promise<void> {
   const control = await session.evaluate<VendorLeakControlResult>(vendorLeakControlExpression());
@@ -321,40 +344,31 @@ async function assertCleanSinks(session: WebDriverSession, label: string): Promi
  */
 export async function installHomeScreenApp(session: TestingBotNativeSession): Promise<void> {
   await session.context("NATIVE_APP");
-  let share = await session.find(`type == "XCUIElementTypeButton" AND (label == "Share" OR name == "ShareButton")`);
-  if (share === undefined) {
-    const more = await session.find(`type == "XCUIElementTypeButton" AND (label == "More" OR label CONTAINS "Page Menu" OR name == "MoreButton")`);
-    if (more === undefined) throw new Error("Safari offered neither Share nor More");
-    await session.click(more);
-    share = await pollNative(session, `label == "Share"`, 10_000);
+  if (!await session.tap(`type == "XCUIElementTypeButton" AND (label == "Share" OR name == "ShareButton")`)) {
+    if (!await session.tap(`type == "XCUIElementTypeButton" AND (label == "More" OR label CONTAINS "Page Menu" OR name == "MoreButton")`)) {
+      throw new Error("Safari offered neither Share nor More");
+    }
+    if (!await session.tap(`label == "Share"`, 10_000)) throw new Error("Safari's Share action was unavailable");
   }
-  if (share === undefined) throw new Error("Safari's Share action was unavailable");
-  await session.click(share);
   // iOS 26 shortens the share sheet's actions; Add to Home Screen sits behind its expansion cell,
   // labelled "View More" on 26.4 and "More" on 26.2 (observed 2026-10-20). Only a cell matches:
   // Safari's own toolbar keeps a "More" button on screen while the sheet is open.
   const expansion = `type == "XCUIElementTypeCell" AND (label == "View More" OR label == "More")`;
-  await pollNative(session, `label == "Add to Home Screen" OR (${expansion})`, 10_000);
-  let add = await session.find(`label == "Add to Home Screen"`);
-  if (add === undefined) {
-    const expand = await session.find(expansion);
-    if (expand !== undefined) {
-      await session.click(expand);
-      add = await pollNative(session, `label == "Add to Home Screen"`, 10_000);
-    }
+  const add = `label == "Add to Home Screen"`;
+  await pollNative(session, `${add} OR (${expansion})`, 10_000);
+  if (!await session.tap(add) && !(await session.tap(expansion) && await session.tap(add, 10_000))) {
+    throw new Error("Safari's Add to Home Screen action was unavailable");
   }
-  if (add === undefined) throw new Error("Safari's Add to Home Screen action was unavailable");
-  await session.click(add);
-  const confirm = await pollNative(session, `type == "XCUIElementTypeButton" AND label == "Add"`, 10_000);
-  if (confirm === undefined) throw new Error("the Add to Home Screen sheet had no Add button");
-  await session.click(confirm);
+  if (!await session.tap(`type == "XCUIElementTypeButton" AND label == "Add"`, 10_000)) {
+    throw new Error("the Add to Home Screen sheet had no Add button");
+  }
   await pollNative(session, HOME_SCREEN_ICON, 15_000);
   // Let the Home Screen settle: a second icon would be another customer's leftover or an earlier
   // attempt's, and tapping either is a guess.
   await abortablePause(2_000, session.signal);
   const icons = await session.findAll(HOME_SCREEN_ICON);
   if (icons.length !== 1) throw new Error(`expected exactly one OMP Home Screen icon, found ${icons.length}`);
-  await session.click(icons[0]!);
+  if (!await session.tap(HOME_SCREEN_ICON)) throw new Error("the OMP Home Screen icon left the screen before it was tapped");
   await abortablePause(6_000, session.signal);
 }
 
@@ -390,12 +404,10 @@ async function homeScreenAlerts(
   const initial = await session.evaluate<unknown>(NOTIFY_STATE);
   if (initial !== "idle") throw new Error("background alerts did not start idle");
   await session.context("NATIVE_APP");
-  const enable = await session.find(`label == "Enable background alerts"`);
-  if (enable === undefined) throw new Error("the Enable background alerts control was not tappable");
-  await session.click(enable);
-  const allow = await pollNative(session, `type == "XCUIElementTypeButton" AND label == "Allow"`, 15_000);
-  if (allow === undefined) throw new Error("iOS showed no notification permission prompt");
-  await session.click(allow);
+  if (!await session.tap(`label == "Enable background alerts"`)) throw new Error("the Enable background alerts control was not tappable");
+  if (!await session.tap(`type == "XCUIElementTypeButton" AND label == "Allow"`, 15_000)) {
+    throw new Error("iOS showed no notification permission prompt");
+  }
   await session.context(app);
   await pollPage(session, "background alerts", `${NOTIFY_STATE} === "enabled"`, 30_000);
   const subscription = await session.evaluate<unknown>(`(async () => {
@@ -425,7 +437,7 @@ async function homeScreenAlerts(
   }
   if (banner === undefined) throw new Error("the attention alert was not delivered within 60 s");
   const deliveredMs = Date.now() - asked;
-  await session.click(banner);
+  if (!await session.tap(ATTENTION_BANNER)) throw new Error("the attention alert left the screen before it was tapped");
   await abortablePause(4_000, session.signal);
   const tapped = (await session.contexts()).filter(context => context.startsWith("WEBVIEW")).at(-1);
   if (tapped === undefined) throw new Error("tapping the alert opened no web view");
@@ -589,7 +601,7 @@ export async function createDeviceCloudRuntime(options: DeviceCloudRuntimeOption
         await abortablePause(Math.min(500, workerDeadline - Date.now()), execution?.signal);
       }
       let journey: Awaited<ReturnType<typeof runCollaborationJourney>>;
-      try { journey = await runCollaborationJourney(session, { origin, label, promptMarker: PROMPT_MARKER, expectedAppAsset: appAsset }); }
+      try { journey = await runCollaborationJourney(journeyPage(session, target), { origin, label, promptMarker: PROMPT_MARKER, expectedAppAsset: appAsset }); }
       catch (error) { execution?.signal.throwIfAborted(); throw new DeviceCloudJourneyFailure("collaboration", error); }
       await assertCleanSinks(session, label);
       const observations: Observations = {
