@@ -1096,6 +1096,42 @@ test("direct client navigation returns to the session directory without legacy b
   }
 });
 
+test("answering the last open question points to a dialog still on hold", { tag: "@core" }, async ({ page }) => {
+  const question = session();
+  const dialog: SessionMetadata = {
+    ...session(),
+    instanceId: "held-dialog-session-0001",
+    title: "Held dialog",
+    inputKind: "dialog",
+    ask: { requestId: "held-dialog-request-0001", since: "2026-07-21T09:00:00.000Z" },
+  };
+  const fixture = await startDashboardFixture([question, dialog]);
+
+  try {
+    await installSilentWebSocket(page);
+    await page.addInitScript(
+      held => localStorage.setItem("omp.sessions.held-asks.v2", JSON.stringify([held])),
+      {
+        instanceId: dialog.instanceId,
+        requestId: "held-dialog-request-0001",
+        heldAt: new Date().toISOString(),
+        sourceId: "local",
+        sourceOrigin: fixture.origin,
+      },
+    );
+    await page.goto(fixture.origin);
+    await expect(page.locator(".held-row .row-title")).toHaveText("Held dialog");
+    await page.locator(".queue-hero").getByRole("button", { name: "Open request" }).click();
+    await expect(page.locator("#tray")).toHaveAttribute("data-layout", "expanded");
+    fixture.upsert(answeredSession(question));
+    await expect(page.locator(".triage-copy")).toHaveText("Answered — 1 still on hold");
+    await page.locator(".triage-action").click();
+    await expect(page.locator(".held-row .row-title")).toHaveText("Held dialog");
+  } finally {
+    await fixture.stop();
+  }
+});
+
 test("answer feedback dismisses from the keyboard with Escape", { tag: "@core" }, async ({ page }) => {
   const initial = session();
   const fixture = await startDashboardFixture([initial]);

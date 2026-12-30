@@ -3081,11 +3081,14 @@ function reconcileActiveCollabShell(): void {
     );
     return;
   }
+  const held = orderedHeldSessions(shell.scope).length;
   const copy = !scopeComplete(shell.scope)
     ? scopeCoverage(shell.scope).failed ? "Answered — some hosts are unavailable" : "Answered — checking other hosts"
     : waiting.length > 0
       ? "✓ Answered — see remaining requests in Sessions"
-      : `✓ Answered — all clear · ${orderedWorkingSessions(shell.scope).length} live`;
+      : held > 0
+        ? `✓ Answered — ${held} still on hold`
+        : `✓ Answered — all clear · ${orderedWorkingSessions(shell.scope).length} live`;
   showTriageBar(shell, "clear", copy, "Sessions", returnToDirectory);
 }
 
